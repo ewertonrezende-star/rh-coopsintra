@@ -190,6 +190,17 @@ body::after{z-index:-1!important}
  .calendar-month-view .weekday{font-size:11px}
 }
 
+
+/* Calendário mensal ampliado: grelha legível e dias em cartões */
+.calendar-month-scroll{width:100%;max-width:100%;overflow-x:auto;overflow-y:visible;padding:2px 2px 12px;box-sizing:border-box}
+.calendar-month-view{display:grid!important;grid-template-columns:repeat(7,minmax(112px,1fr))!important;grid-auto-rows:minmax(168px,auto)!important;gap:9px!important;width:100%;min-width:900px;align-items:stretch}
+.calendar-month-view .weekday{min-height:42px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.2);border-radius:9px;background:rgba(255,255,255,.16);color:#fff;font-size:13px;font-weight:800}
+.calendar-month-view .calendar-date-cell{box-sizing:border-box;width:100%;min-width:0;min-height:168px;height:100%;padding:10px;display:flex;flex-direction:column;align-items:stretch;gap:6px;border:1px solid #cbd9ce;border-radius:10px;background:#fff;color:#203b2a;box-shadow:0 2px 7px rgba(0,0,0,.06)}
+.calendar-month-view .calendar-date-cell .date-number{display:block;flex:0 0 auto;margin:0 0 2px;padding:0 0 7px;border-bottom:1px solid #e1e9e3;color:#18552e;font-size:16px;font-weight:900;line-height:1.2}
+.calendar-month-view .calendar-date-cell .date-event{display:block;width:100%;box-sizing:border-box;margin:0;padding:7px 8px;border-radius:7px;font-size:12px;line-height:1.35;font-weight:700;white-space:normal;overflow-wrap:anywhere}
+.calendar-month-view .calendar-date-cell.blank{min-height:168px;background:rgba(255,255,255,.08);border:1px dashed rgba(255,255,255,.24);box-shadow:none}
+@media(max-width:760px){.calendar-month-view{min-width:900px!important;grid-template-columns:repeat(7,minmax(112px,1fr))!important;grid-auto-rows:minmax(145px,auto)!important;gap:7px!important}.calendar-month-view .calendar-date-cell,.calendar-month-view .calendar-date-cell.blank{min-height:145px;padding:8px}.calendar-month-view .calendar-date-cell .date-event{font-size:11px;padding:6px}}
+
 </style>
 </head>
 <body>
@@ -625,7 +636,7 @@ async function renderCalendarioFerias(){
    inicio:String(e.data_inicio).slice(0,10),fim:String(e.data_fim).slice(0,10),estado:e.estado
   })).filter(e=>e.inicio&&e.fim);
   const meses=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
-  const dias=["S","T","Q","Q","S","S","D"];
+  const dias=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
   const montarDias=(mi,detalhado)=>{
    const primeiro=new Date(ano,mi,1),deslocamento=(primeiro.getDay()+6)%7,total=new Date(ano,mi+1,0).getDate();
    let html="";
@@ -650,7 +661,7 @@ async function renderCalendarioFerias(){
    }));
   }else{
    const mi=selectedCalendarMonth;
-   calendario.innerHTML='<div class="calendar-month-toolbar"><button type="button" id="calendarBackYear">← Ver os 12 meses</button><strong>'+meses[mi]+' '+ano+'</strong><div><button type="button" id="calendarPrevMonth" '+(mi===0?'disabled':'')+'>‹</button> <button type="button" id="calendarNextMonth" '+(mi===11?'disabled':'')+'>›</button></div></div><div class="calendar-month-view">'+dias.map(d=>'<div class="weekday">'+d+'</div>').join("")+montarDias(mi,true)+'</div>';
+   calendario.innerHTML='<div class="calendar-month-toolbar"><button type="button" id="calendarBackYear">← Ver os 12 meses</button><strong>'+meses[mi]+' '+ano+'</strong><div><button type="button" id="calendarPrevMonth" '+(mi===0?'disabled':'')+'>‹</button> <button type="button" id="calendarNextMonth" '+(mi===11?'disabled':'')+'>›</button></div></div><div class="calendar-month-scroll"><div class="calendar-month-view">'+dias.map(d=>'<div class="weekday">'+d+'</div>').join("")+montarDias(mi,true)+'</div></div>';
    document.getElementById("calendarBackYear").addEventListener("click",()=>{selectedCalendarMonth=null;renderCalendarioFerias()});
    document.getElementById("calendarPrevMonth").addEventListener("click",()=>{if(selectedCalendarMonth>0){selectedCalendarMonth--;renderCalendarioFerias()}});
    document.getElementById("calendarNextMonth").addEventListener("click",()=>{if(selectedCalendarMonth<11){selectedCalendarMonth++;renderCalendarioFerias()}});
