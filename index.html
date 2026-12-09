@@ -90,7 +90,7 @@ body::after{z-index:-1!important}
 @media(max-width:900px){.annual-calendar{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.annual-calendar{grid-template-columns:1fr 1fr;gap:8px}.month-card{padding:9px}.calendar-day{height:25px;font-size:10px}.calendar-period-list{grid-template-columns:1fr}.calendar-period{padding:11px}.calendar-legend{gap:10px}}
 
-.rh-date-editor{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;padding:12px;border:1px solid rgba(255,255,255,.18);border-radius:12px}.rh-date-editor label{font-size:.85rem}.rh-date-editor input{width:100%;min-width:0;padding:10px;border-radius:8px;border:1px solid var(--line,#ccc);background:rgba(255,255,255,.9);color:#183322}.rh-date-editor button{grid-column:1/-1;justify-self:start}@media(max-width:600px){.rh-date-editor{grid-template-columns:1fr}}</style>
+.rh-date-editor{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;padding:12px;border:1px solid rgba(255,255,255,.18);border-radius:12px}.rh-date-editor label{font-size:.85rem}.rh-date-editor input{width:100%;min-width:0;padding:10px;border-radius:8px;border:1px solid var(--line,#ccc);background:rgba(255,255,255,.9);color:#183322}.rh-date-editor button{grid-column:1/-1;justify-self:start}@media(max-width:600px){.rh-date-editor{grid-template-columns:1fr}}.calendar-edit{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;width:100%;flex-basis:100%}.calendar-edit label{font-size:11px;color:#52675a}.calendar-edit input{width:100%;min-width:0;padding:8px;border:1px solid #cbd8ce;border-radius:7px;background:#fff;color:#203b2a}.calendar-edit button{grid-column:1/-1;justify-self:start;min-height:36px}@media(max-width:560px){.calendar-edit{grid-template-columns:1fr}}</style>
 </head>
 <body>
 <div id="login" class="loginpage">
@@ -310,10 +310,11 @@ async function decidirPedido(id,estado){
   if(botao){botao.disabled=false;botao.textContent=estado==="aprovado"?"Aprovar":"Rejeitar";}
  }
 }
-async function guardarDatasFerias(id){
- const inicio=document.getElementById("inicio-"+id)?.value;
- const fim=document.getElementById("fim-"+id)?.value;
- const botao=document.querySelector('[data-save-dates="'+id+'"]');
+async function guardarDatasFerias(id,origem="rh"){
+ const prefixo=origem==="cal"?"cal":"";
+ const inicio=document.getElementById(prefixo+"Inicio-"+id)?.value;
+ const fim=document.getElementById(prefixo+"Fim-"+id)?.value;
+ const botao=origem==="cal"?document.querySelector('[data-cal-save="'+id+'"]'):document.querySelector('[data-save-dates="'+id+'"]');
  if(!inicio||!fim){toast("Preencha a data de início e a data de fim.");return;}
  if(fim<inicio){toast("A data de fim não pode ser anterior à data de início.");return;}
  if(botao){botao.disabled=true;botao.textContent="A guardar...";}
@@ -491,8 +492,10 @@ async function renderCalendarioFerias(){
    const conflito=eventos.some(o=>o.id!==e.id&&intervaloColide(e.inicio,e.fim,o.inicio,o.fim));
    const estado=conflito?"conflito":e.estado;
    const textoEstado=conflito?"Sobreposição":e.estado==="aprovado"?"Aprovado":"Pendente";
-   return '<article class="calendar-period"><div class="period-date"><strong>'+formatar(e.inicio)+' — '+formatar(e.fim)+'</strong><small>'+escaparHTML(e.nome)+'</small></div><span class="status-pill status-'+(estado==="conflito"?"rejeitado":estado)+'">'+textoEstado+'</span></article>';
+   const editorEquipa=["rh","superadmin"].includes(currentProfile?.perfil)?'<div class="calendar-edit"><label for="calInicio-'+e.id+'">Início</label><input type="date" id="calInicio-'+e.id+'" value="'+escaparHTML(e.inicio)+'"><label for="calFim-'+e.id+'">Fim</label><input type="date" id="calFim-'+e.id+'" value="'+escaparHTML(e.fim)+'"><button class="secondary" type="button" data-cal-save="'+e.id+'">Guardar datas</button></div>':"";
+   return '<article class="calendar-period"><div class="period-date"><strong>'+formatar(e.inicio)+' — '+formatar(e.fim)+'</strong><small>'+escaparHTML(e.nome)+'</small></div><span class="status-pill status-'+(estado==="conflito"?"rejeitado":estado)+'">'+textoEstado+'</span>'+editorEquipa+'</article>';
   }).join("");
+  lista.querySelectorAll("[data-cal-save]").forEach(btn=>btn.addEventListener("click",()=>guardarDatasFerias(btn.dataset.calSave,"cal")));
  }catch(err){
   console.error("Calendário de férias:",err);
   calendario.innerHTML='<div class="empty">Não foi possível carregar o calendário. Confirme se o script de ligação do calendário foi executado no Supabase.</div>';
