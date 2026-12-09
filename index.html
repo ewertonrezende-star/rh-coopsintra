@@ -64,6 +64,8 @@ body::before{z-index:-2!important;display:block!important;background-position:ce
 body::after{z-index:-1!important}
 .loginpage{background:transparent!important}
 
+
+.request-list{display:grid;gap:12px}.request-card{background:rgba(255,255,255,.72);border:1px solid #dfe9e2;border-radius:12px;padding:14px 16px;display:grid;gap:7px}.request-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.request-title{font-weight:800;color:#1f6b33}.request-meta{font-size:12px;color:#596b5f}.request-answer{font-size:13px;color:#34483a;background:#edf4ef;border-radius:8px;padding:9px 11px}.status-pill{display:inline-flex;align-items:center;border-radius:99px;padding:4px 10px;font-size:11px;font-weight:800;text-transform:capitalize}.status-pendente{background:#fff1cf;color:#76550b}.status-aprovado{background:#dff2e4;color:#17612d}.status-rejeitado{background:#fbe2df;color:#9b2c22}
 </style>
 </head>
 <body>
@@ -113,16 +115,16 @@ body::after{z-index:-1!important}
           <button class="tile" data-open="holiday"><div class="symbol">▦</div><strong>Pedir férias</strong><span>Solicitar datas para aprovação do RH.</span></button>
           <button class="tile" data-open="requests"><div class="symbol">☷</div><strong>Os meus pedidos</strong><span>Consultar pedidos e respetivos estados.</span></button>
         </div>
-        <div class="section"><div class="sectionhead"><h3>Pedidos recentes</h3><small>Histórico pessoal</small></div><div class="empty">Ainda não existem pedidos para apresentar.</div></div>
+        <div class="section"><div class="sectionhead"><h3>Pedidos recentes</h3><small>Histórico pessoal</small></div><div id="recentRequests" class="request-list"><div class="empty">A carregar pedidos...</div></div></div>
       </section>
       <section id="page-form" class="hidden">
         <div class="heading"><div><div class="eyebrow">NOVO PEDIDO</div><h1 id="formTitle">Novo pedido</h1><p id="formSubtitle">Preencha os campos abaixo.</p></div></div>
-        <div class="notice">Esta é uma versão inicial de apresentação. O envio real de pedidos, autenticação e anexos será ativado após a ligação segura à base de dados.</div>
-        <form class="formwrap" id="requestForm"><div class="formgrid" id="formFields"></div><div class="actions"><button type="submit" class="primary">Pré-visualizar pedido</button><button type="button" class="secondary" data-back>Cancelar</button></div></form>
+        <div class="notice" id="formNotice">O pedido será guardado de forma segura e ficará disponível em «Os meus pedidos» para acompanhar o estado.</div>
+        <form class="formwrap" id="requestForm"><div class="formgrid" id="formFields"></div><div class="actions"><button type="submit" class="primary">Enviar pedido</button><button type="button" class="secondary" data-back>Cancelar</button></div></form>
       </section>
       <section id="page-requests" class="hidden">
         <div class="heading"><div><div class="eyebrow">ÁREA PESSOAL</div><h1>Os meus pedidos</h1><p>Acompanhe os pedidos enviados aos Recursos Humanos.</p></div></div>
-        <div class="section"><div class="empty">O histórico ficará disponível depois de ativarmos a autenticação e a base de dados.</div></div>
+        <div class="section"><div id="requestsList" class="request-list"><div class="empty">A carregar pedidos...</div></div></div>
       </section>
     </div>
   </main>
@@ -141,8 +143,10 @@ leave:{title:"Registo de afastamento",subtitle:"Comunique o período de afastame
 holiday:{title:"Pedido de férias",subtitle:"Indique as datas pretendidas. O pedido será analisado pelo RH.",fields:[["Data de início","date","inicio",true],["Data de fim","date","fim",true],["Observações","textarea","observacoes",false]]}
 };
 let currentPage="home";
+let currentProfile=null;
 
 function mostrarAplicacao(perfil){
+  currentProfile = perfil;
   document.getElementById("login").classList.add("hidden");
   document.getElementById("app").classList.remove("hidden");
   document.getElementById("displayName").textContent = perfil.nome;
@@ -176,7 +180,7 @@ async function restaurarSessao(){
   }
 }
 
-function showPage(page){currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);window.scrollTo(0,0)}
+function showPage(page){currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);if(page==="requests")carregarPedidos();if(page==="home")carregarPedidosRecentes();window.scrollTo(0,0)}
 function renderForm(type){const d=definitions[type];document.getElementById("formTitle").textContent=d.title;document.getElementById("formSubtitle").textContent=d.subtitle;document.getElementById("formFields").innerHTML=d.fields.map(([label,kind,name,required,opts])=>{let input=kind==="select"?'<select name="'+name+'" '+(required?'required':'')+'><option value="">Selecione</option>'+opts.map(o=>'<option>'+o+'</option>').join("")+'</select>':kind==="textarea"?'<textarea name="'+name+'" '+(required?'required':'')+'></textarea>':'<input type="'+kind+'" name="'+name+'" '+(required?'required':'')+'>';return '<div class="field '+(kind==="textarea"||kind==="file"?"full":"")+'"><label>'+label+(required?' *':'')+'</label>'+input+'</div>'}).join("")}
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
 document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.open)));
@@ -219,7 +223,106 @@ document.getElementById("logout").addEventListener("click",async()=>{
   document.getElementById("username").value = "";
   document.getElementById("password").value = "";
 });
-document.getElementById("requestForm").addEventListener("submit",e=>{e.preventDefault();toast("Pré-visualização concluída. O pedido não foi enviado nem guardado.")});
+document.getElementById("requestForm").addEventListener("submit",enviarPedido);
+
+function escaparHTML(valor){
+  return String(valor ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function dataPT(valor){
+  if(!valor) return "—";
+  const d = new Date(valor+"T00:00:00");
+  return Number.isNaN(d.getTime()) ? valor : new Intl.DateTimeFormat("pt-PT").format(d);
+}
+function nomeTipo(tipo){
+  return ({falta:"Justificação de falta",atraso:"Justificação de atraso",afastamento:"Afastamento",ferias:"Pedido de férias"})[tipo] || tipo;
+}
+function resumoDatas(p){
+  if(p.tipo==="falta" || p.tipo==="atraso") return dataPT(p.data_ocorrencia);
+  if(p.data_inicio && p.data_fim) return dataPT(p.data_inicio)+" a "+dataPT(p.data_fim);
+  return dataPT(p.data_inicio || p.data_fim);
+}
+function cartaoPedido(p){
+  const estado = ["pendente","aprovado","rejeitado"].includes(p.estado) ? p.estado : "pendente";
+  return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio ? " · Hora prevista/início: "+escaparHTML(p.hora_inicio.slice(0,5)) : "")+(p.hora_fim ? " · Hora efetiva/fim: "+escaparHTML(p.hora_fim.slice(0,5)) : "")+'</div><div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+(p.resposta_rh?'<div class="request-answer"><b>Resposta dos RH:</b> '+escaparHTML(p.resposta_rh)+'</div>':"")+'</article>';
+}
+async function obterPedidos(){
+  if(!currentProfile) return [];
+  const {data,error} = await sb.from("rh_pedidos")
+    .select("id,tipo,data_ocorrencia,data_inicio,data_fim,hora_inicio,hora_fim,motivo,observacoes,estado,resposta_rh,criado_em")
+    .eq("colaborador_id",currentProfile.id)
+    .order("criado_em",{ascending:false});
+  if(error) throw new Error("Não foi possível carregar os pedidos. "+error.message);
+  return data || [];
+}
+async function carregarPedidos(){
+  const alvo=document.getElementById("requestsList");
+  if(!alvo) return;
+  alvo.innerHTML='<div class="empty">A carregar pedidos...</div>';
+  try{
+    const pedidos=await obterPedidos();
+    alvo.innerHTML=pedidos.length?pedidos.map(cartaoPedido).join(""):'<div class="empty">Ainda não submeteu pedidos.</div>';
+  }catch(e){alvo.innerHTML='<div class="empty">'+escaparHTML(e.message)+'</div>';}
+}
+async function carregarPedidosRecentes(){
+  const alvo=document.getElementById("recentRequests");
+  if(!alvo || !currentProfile) return;
+  try{
+    const pedidos=(await obterPedidos()).slice(0,3);
+    alvo.innerHTML=pedidos.length?pedidos.map(cartaoPedido).join(""):'<div class="empty">Ainda não existem pedidos para apresentar.</div>';
+  }catch(e){alvo.innerHTML='<div class="empty">'+escaparHTML(e.message)+'</div>';}
+}
+async function enviarPedido(e){
+  e.preventDefault();
+  if(!currentProfile){toast("A sessão expirou. Entre novamente.");return;}
+  if(currentPage==="certificate"){toast("O envio seguro de ficheiros será ativado na próxima etapa. Ainda não envie documentos médicos por este formulário.");return;}
+  const form=e.currentTarget;
+  const dados=new FormData(form);
+  const valor=n=>String(dados.get(n)||"").trim();
+  const tipo=currentPage;
+  const payload={colaborador_id:currentProfile.id,tipo,motivo:"",estado:"pendente"};
+  if(tipo==="absence"){
+    payload.tipo="falta";
+    payload.data_ocorrencia=valor("date");
+    payload.motivo=valor("motivo");
+    payload.observacoes="Período: "+valor("periodo")+"\n"+valor("descricao");
+  }else if(tipo==="late"){
+    payload.tipo="atraso";
+    payload.data_ocorrencia=valor("date");
+    payload.hora_inicio=valor("hora_prevista")||null;
+    payload.hora_fim=valor("hora_real")||null;
+    payload.motivo=valor("motivo");
+  }else if(tipo==="leave"){
+    payload.tipo="afastamento";
+    payload.data_inicio=valor("inicio");
+    payload.data_fim=valor("fim")||null;
+    payload.motivo=valor("tipo");
+    payload.observacoes=valor("observacoes")||null;
+  }else if(tipo==="holiday"){
+    payload.tipo="ferias";
+    payload.data_inicio=valor("inicio");
+    payload.data_fim=valor("fim");
+    payload.motivo="Pedido de férias";
+    payload.observacoes=valor("observacoes")||null;
+  }else{
+    toast("Este tipo de pedido ainda não está disponível.");
+    return;
+  }
+  const botao=form.querySelector('button[type="submit"]');
+  botao.disabled=true;botao.textContent="A enviar...";
+  try{
+    const {error}=await sb.from("rh_pedidos").insert(payload);
+    if(error) throw error;
+    toast("Pedido enviado e guardado com sucesso. Estado: Pendente.");
+    form.reset();
+    await carregarPedidosRecentes();
+    showPage("requests");
+  }catch(err){
+    toast("Não foi possível guardar o pedido: "+(err.message||"erro desconhecido"));
+  }finally{
+    botao.disabled=false;botao.textContent="Enviar pedido";
+  }
+}
+
 function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),4500)}
 document.getElementById("today").textContent=new Intl.DateTimeFormat("pt-PT",{dateStyle:"long"}).format(new Date());
 restaurarSessao();
