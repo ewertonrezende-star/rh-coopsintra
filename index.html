@@ -201,6 +201,29 @@ body::after{z-index:-1!important}
 .calendar-month-view .calendar-date-cell.blank{min-height:168px;background:rgba(255,255,255,.08);border:1px dashed rgba(255,255,255,.24);box-shadow:none}
 @media(max-width:760px){.calendar-month-view{min-width:900px!important;grid-template-columns:repeat(7,minmax(112px,1fr))!important;grid-auto-rows:minmax(145px,auto)!important;gap:7px!important}.calendar-month-view .calendar-date-cell,.calendar-month-view .calendar-date-cell.blank{min-height:145px;padding:8px}.calendar-month-view .calendar-date-cell .date-event{font-size:11px;padding:6px}}
 
+
+/* Painel lateral de saldo de férias */
+.calendar-layout{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:18px;align-items:start;margin-top:12px}
+.calendar-main{min-width:0}
+.calendar-main .calendar-legend{margin-top:0}
+.calendar-balance-panel{position:sticky;top:18px;min-width:0;padding:20px;border:1px solid rgba(255,255,255,.28);border-radius:16px;background:linear-gradient(155deg,rgba(255,255,255,.97),rgba(239,247,240,.96));color:#203b2a;box-shadow:0 12px 30px rgba(0,0,0,.16)}
+.balance-panel-heading{display:flex;align-items:center;gap:11px;padding-bottom:15px;border-bottom:1px solid #dce8de}
+.balance-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:11px;background:#e4f0e6;color:#28723d;font-size:21px}
+.balance-panel-heading strong{display:block;font-size:16px;color:#1c4c2b}
+.balance-panel-heading small{display:block;margin-top:3px;color:#728075;font-size:12px}
+.calendar-balance-content{padding-top:18px}
+.balance-remaining{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px 10px 20px;border-radius:13px;background:linear-gradient(145deg,#e7f3e8,#d6ead9);text-align:center}
+.balance-remaining strong{font-size:58px;line-height:1;font-weight:900;letter-spacing:-2px;color:#176b35}
+.balance-remaining span{margin-top:8px;color:#315d3d;font-size:14px;font-weight:800}
+.balance-stats{display:grid;gap:0;margin-top:16px}
+.balance-stats>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 2px;border-bottom:1px solid #e4ebe5}
+.balance-stats small{font-size:12px;color:#68776c}
+.balance-stats strong{font-size:17px;color:#244c30;font-variant-numeric:tabular-nums}
+.balance-footnote{margin:14px 0 0;color:#7a867d;font-size:11px;line-height:1.45}
+.balance-loading{display:block;padding:18px 4px;color:#78877b;font-size:13px;text-align:center}
+@media(max-width:1050px){.calendar-layout{grid-template-columns:minmax(0,1fr) 260px;gap:12px}.calendar-balance-panel{padding:15px}}
+@media(max-width:760px){.calendar-layout{grid-template-columns:1fr}.calendar-balance-panel{position:static;grid-row:1}.calendar-main{grid-row:2}.balance-remaining{padding:14px}.balance-remaining strong{font-size:46px}.balance-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.balance-stats>div{display:flex;flex-direction:column;align-items:flex-start;border:1px solid #e1eae2;border-radius:9px;padding:9px}.balance-stats small{font-size:10px}.balance-stats strong{font-size:16px}}
+
 </style>
 </head>
 <body>
@@ -263,9 +286,16 @@ body::after{z-index:-1!important}
       <section id="page-calendar" class="hidden">
         <div class="heading"><div><div class="eyebrow">PLANEAMENTO ANUAL</div><h1 id="calendarTitle">Calendário de férias</h1><p id="calendarSubtitle">Consulte os períodos de férias da sua área.</p></div><div class="field" style="min-width:145px"><label for="calendarYear">Ano</label><select id="calendarYear"><option value="2026">2026</option><option value="2027" selected>2027</option><option value="2028">2028</option></select></div></div>
         <div class="notice calendar-demo-note" id="calendarAreaNotice">Os períodos pendentes e aprovados da sua área são apresentados abaixo.</div>
-        <div id="calendarBalance" class="notice" style="margin:12px 0"></div>
-        <div class="calendar-legend"><span><i class="legend-dot approved"></i> Aprovado</span><span><i class="legend-dot pending"></i> Pendente</span><span><i class="legend-dot conflict"></i> Sobreposição</span></div>
-        <div id="annualCalendar" class="annual-calendar"></div>
+        <div class="calendar-layout">
+          <div class="calendar-main">
+            <div class="calendar-legend"><span><i class="legend-dot approved"></i> Aprovado</span><span><i class="legend-dot pending"></i> Pendente</span><span><i class="legend-dot conflict"></i> Sobreposição</span></div>
+            <div id="annualCalendar" class="annual-calendar"></div>
+          </div>
+          <aside class="calendar-balance-panel">
+            <div class="balance-panel-heading"><span class="balance-icon">✦</span><div><strong>O meu saldo</strong><small>Férias de <span id="balanceYearLabel">2027</span></small></div></div>
+            <div id="calendarBalance" class="calendar-balance-content"><span class="balance-loading">A consultar saldo...</span></div>
+          </aside>
+        </div>
         <div class="section calendar-periods"><div class="sectionhead"><h3>Períodos de férias do ano</h3><small id="calendarPeriodCount">Exemplos</small></div><div id="calendarPeriodList" class="calendar-period-list"></div></div>
         
       </section>
@@ -610,7 +640,12 @@ async function carregarSaldoFerias(ano,alvoId){
   if(error)throw error;
   const s=data?.[0];
   if(!s)throw new Error("Não foi possível obter o saldo.");
-  alvo.innerHTML='<strong>Saldo de férias '+ano+'</strong><br>Dias atribuídos: <strong>'+s.dias_atribuidos+'</strong> &nbsp;·&nbsp; Dias reservados (pendentes): <strong>'+s.dias_pendentes+'</strong> &nbsp;·&nbsp; Dias gozados (aprovados): <strong>'+s.dias_gozados+'</strong> &nbsp;·&nbsp; Dias disponíveis: <strong>'+s.dias_disponiveis+'</strong>';
+  if(alvoId==="calendarBalance"){
+   const label=document.getElementById("balanceYearLabel");if(label)label.textContent=ano;
+   alvo.innerHTML='<div class="balance-remaining"><strong>'+s.dias_disponiveis+'</strong><span>dias restantes</span></div><div class="balance-stats"><div><small>Dias atribuídos</small><strong>'+s.dias_atribuidos+'</strong></div><div><small>Já gozados</small><strong>'+s.dias_gozados+'</strong></div><div><small>Por aprovar</small><strong>'+s.dias_pendentes+'</strong></div></div><p class="balance-footnote">Os pedidos pendentes ficam reservados até decisão dos Recursos Humanos.</p>';
+  }else{
+   alvo.innerHTML='<strong>Saldo de férias '+ano+'</strong><br>Dias atribuídos: <strong>'+s.dias_atribuidos+'</strong> &nbsp;·&nbsp; Dias reservados (pendentes): <strong>'+s.dias_pendentes+'</strong> &nbsp;·&nbsp; Dias gozados (aprovados): <strong>'+s.dias_gozados+'</strong> &nbsp;·&nbsp; Dias disponíveis: <strong>'+s.dias_disponiveis+'</strong>';
+  }
  }catch(err){alvo.textContent="Não foi possível consultar o saldo: "+(err.message||"erro desconhecido");}
 }
 
