@@ -104,6 +104,25 @@ body::after{z-index:-1!important}
 
 .rh-date-editor{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;padding:12px;border:1px solid rgba(255,255,255,.18);border-radius:12px}.rh-date-editor label{font-size:.85rem}.rh-date-editor input{width:100%;min-width:0;padding:10px;border-radius:8px;border:1px solid var(--line,#ccc);background:rgba(255,255,255,.9);color:#183322}.rh-date-editor button{grid-column:1/-1;justify-self:start}@media(max-width:600px){.rh-date-editor{grid-template-columns:1fr}}.calendar-edit{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;width:100%;flex-basis:100%}.calendar-edit label{font-size:11px;color:#52675a}.calendar-edit input{width:100%;min-width:0;padding:8px;border:1px solid #cbd8ce;border-radius:7px;background:#fff;color:#203b2a}.calendar-edit button{grid-column:1/-1;justify-self:start;min-height:36px}@media(max-width:560px){.calendar-edit{grid-template-columns:1fr}}.calendar-tools,.rh-date-tools{display:flex;flex-direction:column;align-items:flex-end;gap:8px;position:relative;width:100%;margin-top:8px}.calendar-menu{position:relative;align-self:flex-end}.calendar-menu summary{list-style:none;cursor:pointer;width:34px;height:34px;display:grid;place-items:center;border:1px solid #d5e0d8;border-radius:9px;background:#fff;color:#254631;font-size:23px;font-weight:800;line-height:1}.calendar-menu summary::-webkit-details-marker{display:none}.calendar-menu-pop{position:absolute;right:0;top:38px;z-index:20;min-width:120px;padding:5px;background:#fff;border:1px solid #d5e0d8;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.14)}.calendar-menu-pop button{width:100%;text-align:left;padding:9px 12px;border:0;border-radius:6px;background:#fff;color:#23452e;cursor:pointer;font-weight:700}.calendar-menu-pop button:hover{background:#edf5ef}.calendar-edit,.rh-date-editor{width:100%;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;padding:12px;border:1px solid #d5e0d8;border-radius:12px;background:#f8fbf8}.calendar-edit:not(.hidden),.rh-date-editor:not(.hidden){display:grid}.calendar-edit label,.rh-date-editor label{font-size:.85rem;color:#354b3c}.calendar-edit input,.rh-date-editor input{width:100%;min-width:0;padding:10px;border-radius:8px;border:1px solid #cbd8ce;background:#fff;color:#183322}.calendar-edit-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}.calendar-edit-actions button{min-height:38px;padding:8px 14px}.calendar-edit-actions .primary{background:#176b3a;color:#fff}.calendar-period{position:relative}.rh-date-tools{align-items:flex-start}.rh-date-tools .calendar-menu{align-self:flex-end}.rh-date-editor{grid-template-columns:1fr 1fr}@media(max-width:600px){.calendar-edit,.rh-date-editor{grid-template-columns:1fr}.calendar-edit-actions{grid-column:1}}
 .calendar-menu-pop .danger-menu{color:#a52d2d}.calendar-menu-pop .danger-menu:hover{background:#fff0f0}
+
+/* Ajuste de escala: vista anual compacta e mês selecionado ampliado */
+.annual-calendar{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.month-card{padding:8px 9px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,.09)}
+.month-card h3{font-size:12px;margin:0 0 5px}
+.month-grid{gap:2px}
+.month-grid b{font-size:8px;padding:1px 0}
+.month-card .calendar-day{height:17px;border-radius:4px;font-size:9px}
+.month-card:hover{transform:scale(1.015)}
+.calendar-month-toolbar{margin-bottom:16px}
+.calendar-month-toolbar strong{font-size:22px}
+.calendar-month-view{gap:8px}
+.calendar-month-view .weekday{font-size:13px;padding:9px 0}
+.calendar-date-cell{min-height:126px;padding:8px}
+.calendar-date-cell .date-number{font-size:14px;margin-bottom:6px}
+.calendar-date-cell .date-event{font-size:11px;padding:5px 6px}
+@media(max-width:1050px){.annual-calendar{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.annual-calendar{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.month-card{padding:7px}.month-card .calendar-day{height:16px;font-size:8px}.calendar-month-view{gap:3px}.calendar-date-cell{min-height:88px;padding:4px}.calendar-date-cell .date-number{font-size:12px}.calendar-date-cell .date-event{font-size:9px;padding:3px 4px;line-height:1.15}.calendar-month-toolbar strong{font-size:17px}}
+
 </style>
 </head>
 <body>
