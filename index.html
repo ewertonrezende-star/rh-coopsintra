@@ -66,7 +66,31 @@ body::after{z-index:-1!important}
 
 
 .request-list{display:grid;gap:12px}.request-card{background:rgba(255,255,255,.72);border:1px solid #dfe9e2;border-radius:12px;padding:14px 16px;display:grid;gap:7px}.request-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.request-title{font-weight:800;color:#1f6b33}.request-meta{font-size:12px;color:#596b5f}.request-answer{font-size:13px;color:#34483a;background:#edf4ef;border-radius:8px;padding:9px 11px}.status-pill{display:inline-flex;align-items:center;border-radius:99px;padding:4px 10px;font-size:11px;font-weight:800;text-transform:capitalize}.status-pendente{background:#fff1cf;color:#76550b}.status-aprovado{background:#dff2e4;color:#17612d}.status-rejeitado{background:#fbe2df;color:#9b2c22}
-.rh-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.rh-actions .primary,.rh-actions .secondary{width:auto}.rh-reply{width:100%;min-height:64px;border:1px solid #d5e0d8;border-radius:9px;padding:10px;font:inherit;resize:vertical}.request-person{font-size:13px;font-weight:700;color:#354b3c}.rh-actions button{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:112px!important;min-height:42px!important;padding:11px 18px!important;font-size:13px!important;font-weight:800!important;line-height:1.2!important;letter-spacing:0!important;opacity:1!important;visibility:visible!important;cursor:pointer!important;border:1px solid transparent!important}.rh-actions button[data-decide="aprovado"]{background:#176b3a!important;color:#fff!important}.rh-actions button[data-decide="rejeitado"]{background:#fff!important;color:#a52c25!important;border:1px solid #d9a09b!important}.rh-actions button:disabled{opacity:.55!important;cursor:wait!important}</style>
+.rh-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.rh-actions .primary,.rh-actions .secondary{width:auto}.rh-reply{width:100%;min-height:64px;border:1px solid #d5e0d8;border-radius:9px;padding:10px;font:inherit;resize:vertical}.request-person{font-size:13px;font-weight:700;color:#354b3c}.rh-actions button{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:112px!important;min-height:42px!important;padding:11px 18px!important;font-size:13px!important;font-weight:800!important;line-height:1.2!important;letter-spacing:0!important;opacity:1!important;visibility:visible!important;cursor:pointer!important;border:1px solid transparent!important}.rh-actions button[data-decide="aprovado"]{background:#176b3a!important;color:#fff!important}.rh-actions button[data-decide="rejeitado"]{background:#fff!important;color:#a52c25!important;border:1px solid #d9a09b!important}.rh-actions button:disabled{opacity:.55!important;cursor:wait!important}
+/* Calendário anual de férias */
+.calendar-demo-note{margin-top:-8px}
+.calendar-legend{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 16px;color:#e5eee7;font-size:12px}
+.calendar-legend span{display:flex;align-items:center;gap:7px}
+.legend-dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.legend-dot.approved{background:#62b77a}.legend-dot.pending{background:#e8bd62}.legend-dot.conflict{background:#d9786e}
+.annual-calendar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.month-card{background:rgba(255,255,255,.92);color:#203126;border:1px solid rgba(255,255,255,.55);border-radius:14px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.month-card h3{margin:0 0 10px;color:#1f6b33;font-size:14px}
+.month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.month-grid b{font-size:10px;color:#839087;font-weight:700;padding:3px 0}
+.calendar-day{height:27px;display:grid;place-items:center;border-radius:6px;font-size:11px;color:#34443a;background:#f1f5f2}
+.calendar-day.blank{background:transparent}
+.calendar-day.approved{background:#d9efdf;color:#176b35;font-weight:800}
+.calendar-day.pending{background:#fff0cd;color:#8b5a12;font-weight:800}
+.calendar-day.conflict{background:#f8d9d5;color:#a52c25;font-weight:900;outline:1px solid #d9786e}
+.calendar-periods{margin-top:18px}
+.calendar-period-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.calendar-period{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid #e3ebe5;border-radius:10px;background:#fff}
+.period-date{display:grid;gap:2px}.period-date strong{font-size:13px;color:#24372a}.period-date small{font-size:11px;color:#748078}
+@media(max-width:900px){.annual-calendar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.annual-calendar{grid-template-columns:1fr 1fr;gap:8px}.month-card{padding:9px}.calendar-day{height:25px;font-size:10px}.calendar-period-list{grid-template-columns:1fr}.calendar-period{padding:11px}.calendar-legend{gap:10px}}
+
+</style>
 </head>
 <body>
 <div id="login" class="loginpage">
@@ -97,6 +121,7 @@ body::after{z-index:-1!important}
       <button data-page="certificate"><span class="ico">▤</span> Atestados</button>
       <button data-page="leave"><span class="ico">◫</span> Afastamentos</button>
       <button data-page="holiday"><span class="ico">▦</span> Pedir férias</button>
+      <button data-page="calendar"><span class="ico">▤</span> Calendário de férias</button>
       <button data-page="requests"><span class="ico">☷</span> Os meus pedidos</button><button data-page="rh" id="rhNav" class="hidden"><span class="ico">✓</span> Gestão de pedidos RH</button>
     </nav>
     <div class="sidefoot">Os seus dados e documentos são privados.<br>COOPSINTRA RH</div>
@@ -113,6 +138,7 @@ body::after{z-index:-1!important}
           <button class="tile" data-open="certificate"><div class="symbol">▤</div><strong>Enviar atestado</strong><span>Anexar atestado ou outro documento.</span></button>
           <button class="tile" data-open="leave"><div class="symbol">◫</div><strong>Registar afastamento</strong><span>Comunicar um período de afastamento.</span></button>
           <button class="tile" data-open="holiday"><div class="symbol">▦</div><strong>Pedir férias</strong><span>Solicitar datas para aprovação do RH.</span></button>
+          <button class="tile" data-open="calendar"><div class="symbol">▤</div><strong>Calendário de férias</strong><span>Consultar os períodos ao longo do ano.</span></button>
           <button class="tile" data-open="requests"><div class="symbol">☷</div><strong>Os meus pedidos</strong><span>Consultar pedidos e respetivos estados.</span></button>
         </div>
         <div class="section"><div class="sectionhead"><h3>Pedidos recentes</h3><small>Histórico pessoal</small></div><div id="recentRequests" class="request-list"><div class="empty">A carregar pedidos...</div></div></div>
@@ -121,6 +147,14 @@ body::after{z-index:-1!important}
         <div class="heading"><div><div class="eyebrow">NOVO PEDIDO</div><h1 id="formTitle">Novo pedido</h1><p id="formSubtitle">Preencha os campos abaixo.</p></div></div>
         <div class="notice" id="formNotice">O pedido será guardado de forma segura e ficará disponível em «Os meus pedidos» para acompanhar o estado.</div>
         <form class="formwrap" id="requestForm"><div class="formgrid" id="formFields"></div><div class="actions"><button type="submit" class="primary">Enviar pedido</button><button type="button" class="secondary" data-back>Cancelar</button></div></form>
+      </section>
+      <section id="page-calendar" class="hidden">
+        <div class="heading"><div><div class="eyebrow">PLANEAMENTO ANUAL</div><h1>Calendário de férias</h1><p>Consulte os períodos de férias distribuídos ao longo do ano.</p></div><div class="field" style="min-width:145px"><label for="calendarYear">Ano</label><select id="calendarYear"><option value="2026">2026</option><option value="2027" selected>2027</option><option value="2028">2028</option></select></div></div>
+        <div class="notice calendar-demo-note">Pré-visualização do calendário: os períodos apresentados são exemplos fictícios, apenas para demonstrar o funcionamento. Ainda não representam pedidos reais.</div>
+        <div class="calendar-legend"><span><i class="legend-dot approved"></i> Aprovado</span><span><i class="legend-dot pending"></i> Pendente</span><span><i class="legend-dot conflict"></i> Sobreposição</span></div>
+        <div id="annualCalendar" class="annual-calendar"></div>
+        <div class="section calendar-periods"><div class="sectionhead"><h3>Períodos de férias do ano</h3><small id="calendarPeriodCount">Exemplos</small></div><div id="calendarPeriodList" class="calendar-period-list"></div></div>
+        <div class="notice" style="margin-top:18px">Quando ligarmos esta área aos pedidos reais, todos os colaboradores poderão consultar os períodos e o RH terá a identificação dos pedidos coincidentes para decidir qual aprovar.</div>
       </section>
       <section id="page-rh" class="hidden"><div class="heading"><div><div class="eyebrow">GESTÃO DE RECURSOS HUMANOS</div><h1>Pedidos dos colaboradores</h1><p>Consulte, analise e responda aos pedidos submetidos.</p></div></div><div class="section"><div class="sectionhead"><h3>Pedidos recebidos</h3><small id="rhCount">A carregar...</small></div><div class="field" style="max-width:260px;margin-bottom:16px"><label for="rhFilter">Filtrar por estado</label><select id="rhFilter"><option value="pendente">Pendentes</option><option value="todos">Todos</option><option value="aprovado">Aprovados</option><option value="rejeitado">Rejeitados</option></select></div><div id="rhRequestsList" class="request-list"><div class="empty">A carregar pedidos...</div></div></div></section><section id="page-requests" class="hidden">
         <div class="heading"><div><div class="eyebrow">ÁREA PESSOAL</div><h1>Os meus pedidos</h1><p>Acompanhe os pedidos enviados aos Recursos Humanos.</p></div></div>
@@ -134,7 +168,7 @@ body::after{z-index:-1!important}
 const SUPABASE_URL = "https://pialrijbjtefydapmyll.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_cKO3edIxRECsvU4XT38IMw_z3_yLRYC";
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-const labels={home:"Início",absence:"Justificar falta",late:"Justificar atraso",certificate:"Enviar atestado",leave:"Registar afastamento",holiday:"Pedir férias",requests:"Os meus pedidos"};
+const labels={home:"Início",calendar:"Calendário de férias",absence:"Justificar falta",late:"Justificar atraso",certificate:"Enviar atestado",leave:"Registar afastamento",holiday:"Pedir férias",requests:"Os meus pedidos"};
 const definitions={
 absence:{title:"Justificação de falta",subtitle:"Indique o dia ou período da ausência e o motivo.",fields:[["Data da falta","date","date",true],["Período","select","periodo",true,["Dia completo","Manhã","Tarde","Outro"]],["Motivo","select","motivo",true,["D - Dispensa","N - Nojo","d - Doença","B - Baixa","B.S. - Baixa Seguro","L.P. - Licença Paternidade"]],["Descrição","textarea","descricao",true]]},
 late:{title:"Justificação de atraso",subtitle:"Registe a data, hora e motivo do atraso.",fields:[["Data","date","date",true],["Hora de entrada prevista","time","hora_prevista",true],["Hora de entrada efetiva","time","hora_real",true],["Motivo","textarea","motivo",true]]},
@@ -184,7 +218,7 @@ async function restaurarSessao(){
   }
 }
 
-function showPage(page){if(page==="rh"&&!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Não tem permissões para aceder a esta área.");return;}currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":page==="rh"?"rh":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=page==="rh"?"Gestão de pedidos RH":labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);if(page==="requests")carregarPedidos();if(page==="home")carregarPedidosRecentes();if(page==="rh")carregarPedidosRH();window.scrollTo(0,0)}
+function showPage(page){if(page==="rh"&&!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Não tem permissões para aceder a esta área.");return;}currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":page==="rh"?"rh":page==="calendar"?"calendar":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=page==="rh"?"Gestão de pedidos RH":labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);if(page==="requests")carregarPedidos();if(page==="home")carregarPedidosRecentes();if(page==="rh")carregarPedidosRH();if(page==="calendar")renderCalendarioFerias();window.scrollTo(0,0)}
 function renderForm(type){const d=definitions[type];document.getElementById("formTitle").textContent=d.title;document.getElementById("formSubtitle").textContent=d.subtitle;document.getElementById("formNotice").textContent=type==="certificate"?"O envio de atestados e documentos será ligado ao armazenamento privado na próxima etapa. Não submeta documentos médicos nesta fase.":"O pedido será guardado de forma segura e ficará disponível em «Os meus pedidos» para acompanhar o estado.";document.getElementById("formFields").innerHTML=d.fields.map(([label,kind,name,required,opts])=>{let input=kind==="select"?'<select name="'+name+'" '+(required?'required':'')+'><option value="">Selecione</option>'+opts.map(o=>'<option>'+o+'</option>').join("")+'</select>':kind==="textarea"?'<textarea name="'+name+'" '+(required?'required':'')+'></textarea>':'<input type="'+kind+'" name="'+name+'" '+(required?'required':'')+'>';return '<div class="field '+(kind==="textarea"||kind==="file"?"full":"")+'"><label>'+label+(required?' *':'')+'</label>'+input+'</div>'}).join("")}
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
 document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.open)));
@@ -380,6 +414,50 @@ async function enviarPedido(e){
     botao.disabled=false;botao.textContent="Enviar pedido";
   }
 }
+
+
+const exemplosFerias=[
+ {nome:"Exemplo A",inicio:"01-11",fim:"01-15",estado:"aprovado"},
+ {nome:"Exemplo B",inicio:"01-13",fim:"01-16",estado:"pendente"},
+ {nome:"Exemplo C",inicio:"03-08",fim:"03-19",estado:"aprovado"},
+ {nome:"Exemplo D",inicio:"06-07",fim:"06-18",estado:"aprovado"},
+ {nome:"Exemplo E",inicio:"09-06",fim:"09-17",estado:"pendente"},
+ {nome:"Exemplo F",inicio:"09-13",fim:"09-20",estado:"pendente"}
+];
+function dataISOAno(ano,mesDia){return ano+"-"+mesDia;}
+function intervaloColide(a,b,c,d){return a<=d&&c<=b;}
+function renderCalendarioFerias(){
+ const ano=Number(document.getElementById("calendarYear")?.value||2027);
+ const meses=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+ const dias=["S","T","Q","Q","S","S","D"];
+ const eventos=exemplosFerias.map((e,i)=>({...e,id:i,inicio:dataISOAno(ano,e.inicio),fim:dataISOAno(ano,e.fim)}));
+ const calendario=document.getElementById("annualCalendar");
+ calendario.innerHTML=meses.map((nomeMes,mi)=>{
+  const primeiro=new Date(ano,mi,1);
+  const deslocamento=(primeiro.getDay()+6)%7;
+  const total=new Date(ano,mi+1,0).getDate();
+  let celulas="";
+  for(let vazio=0;vazio<deslocamento;vazio++)celulas+='<span class="calendar-day blank"></span>';
+  for(let dia=1;dia<=total;dia++){
+   const iso=ano+"-"+String(mi+1).padStart(2,"0")+"-"+String(dia).padStart(2,"0");
+   const ativos=eventos.filter(e=>e.inicio<=iso&&e.fim>=iso);
+   const conflito=ativos.length>1;
+   const classes=conflito?"conflict":ativos.some(e=>e.estado==="pendente")?"pending":ativos.length?"approved":"";
+   celulas+='<span class="calendar-day '+classes+'" title="'+(ativos.length?ativos.map(e=>e.nome+" · "+e.estado).join(" / "):"")+'">'+dia+'</span>';
+  }
+  return '<article class="month-card"><h3>'+nomeMes+'</h3><div class="month-grid">'+dias.map(d=>'<b>'+d+'</b>').join("")+celulas+'</div></article>';
+ }).join("");
+ const lista=document.getElementById("calendarPeriodList");
+ const formatar=v=>new Intl.DateTimeFormat("pt-PT",{day:"2-digit",month:"short"}).format(new Date(v+"T00:00:00"));
+ const ordenados=[...eventos].sort((a,b)=>a.inicio.localeCompare(b.inicio));
+ document.getElementById("calendarPeriodCount").textContent=ordenados.length+" períodos de exemplo";
+ lista.innerHTML=ordenados.map(e=>{
+  const conflito=eventos.some(o=>o.id!==e.id&&intervaloColide(e.inicio,e.fim,o.inicio,o.fim));
+  const estado=conflito?"conflito":e.estado;
+  return '<article class="calendar-period"><div class="period-date"><strong>'+formatar(e.inicio)+' — '+formatar(e.fim)+'</strong><small>'+e.nome+'</small></div><span class="status-pill status-'+(estado==="conflito"?"rejeitado":estado)+'">'+(estado==="conflito"?"Sobreposição":estado==="aprovado"?"Aprovado":"Pendente")+'</span></article>';
+ }).join("");
+}
+document.getElementById("calendarYear")?.addEventListener("change",renderCalendarioFerias);
 
 function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),4500)}
 document.getElementById("today").textContent=new Intl.DateTimeFormat("pt-PT",{dateStyle:"long"}).format(new Date());
