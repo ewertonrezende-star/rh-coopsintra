@@ -187,7 +187,7 @@ document.getElementById("loginForm").addEventListener("submit",async e=>{
   const password = document.getElementById("password").value;
   const botao = e.currentTarget.querySelector('button[type="submit"]');
 
-  if(!/^\\d{1,10}$/.test(matricula)){
+  if(!/^\d{1,10}$/.test(matricula)){
     toast("Introduza o número de colaborador.");
     return;
   }
