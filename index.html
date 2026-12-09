@@ -150,7 +150,7 @@ body::after{z-index:-1!important}
       </section>
       <section id="page-calendar" class="hidden">
         <div class="heading"><div><div class="eyebrow">PLANEAMENTO ANUAL</div><h1>Calendário de férias</h1><p>Consulte os períodos de férias distribuídos ao longo do ano.</p></div><div class="field" style="min-width:145px"><label for="calendarYear">Ano</label><select id="calendarYear"><option value="2026">2026</option><option value="2027" selected>2027</option><option value="2028">2028</option></select></div></div>
-        <div class="notice calendar-demo-note">Pré-visualização do calendário: os períodos apresentados são exemplos fictícios, apenas para demonstrar o funcionamento. Ainda não representam pedidos reais.</div>
+        <div class="notice calendar-demo-note">Calendário partilhado: apresenta os pedidos de férias pendentes e aprovados. Os períodos coincidentes ficam assinalados para facilitar a decisão dos Recursos Humanos.</div>
         <div class="calendar-legend"><span><i class="legend-dot approved"></i> Aprovado</span><span><i class="legend-dot pending"></i> Pendente</span><span><i class="legend-dot conflict"></i> Sobreposição</span></div>
         <div id="annualCalendar" class="annual-calendar"></div>
         <div class="section calendar-periods"><div class="sectionhead"><h3>Períodos de férias do ano</h3><small id="calendarPeriodCount">Exemplos</small></div><div id="calendarPeriodList" class="calendar-period-list"></div></div>
@@ -399,6 +399,10 @@ async function enviarPedido(e){
     toast("Este tipo de pedido ainda não está disponível.");
     return;
   }
+  if((tipo==="holiday"||tipo==="leave")&&payload.data_inicio&&payload.data_fim&&payload.data_fim<payload.data_inicio){
+    toast("A data de fim não pode ser anterior à data de início.");
+    return;
+  }
   const botao=form.querySelector('button[type="submit"]');
   botao.disabled=true;botao.textContent="A enviar...";
   try{
@@ -416,46 +420,61 @@ async function enviarPedido(e){
 }
 
 
-const exemplosFerias=[
- {nome:"Exemplo A",inicio:"01-11",fim:"01-15",estado:"aprovado"},
- {nome:"Exemplo B",inicio:"01-13",fim:"01-16",estado:"pendente"},
- {nome:"Exemplo C",inicio:"03-08",fim:"03-19",estado:"aprovado"},
- {nome:"Exemplo D",inicio:"06-07",fim:"06-18",estado:"aprovado"},
- {nome:"Exemplo E",inicio:"09-06",fim:"09-17",estado:"pendente"},
- {nome:"Exemplo F",inicio:"09-13",fim:"09-20",estado:"pendente"}
-];
-function dataISOAno(ano,mesDia){return ano+"-"+mesDia;}
 function intervaloColide(a,b,c,d){return a<=d&&c<=b;}
-function renderCalendarioFerias(){
+async function renderCalendarioFerias(){
  const ano=Number(document.getElementById("calendarYear")?.value||2027);
- const meses=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
- const dias=["S","T","Q","Q","S","S","D"];
- const eventos=exemplosFerias.map((e,i)=>({...e,id:i,inicio:dataISOAno(ano,e.inicio),fim:dataISOAno(ano,e.fim)}));
  const calendario=document.getElementById("annualCalendar");
- calendario.innerHTML=meses.map((nomeMes,mi)=>{
-  const primeiro=new Date(ano,mi,1);
-  const deslocamento=(primeiro.getDay()+6)%7;
-  const total=new Date(ano,mi+1,0).getDate();
-  let celulas="";
-  for(let vazio=0;vazio<deslocamento;vazio++)celulas+='<span class="calendar-day blank"></span>';
-  for(let dia=1;dia<=total;dia++){
-   const iso=ano+"-"+String(mi+1).padStart(2,"0")+"-"+String(dia).padStart(2,"0");
-   const ativos=eventos.filter(e=>e.inicio<=iso&&e.fim>=iso);
-   const conflito=ativos.length>1;
-   const classes=conflito?"conflict":ativos.some(e=>e.estado==="pendente")?"pending":ativos.length?"approved":"";
-   celulas+='<span class="calendar-day '+classes+'" title="'+(ativos.length?ativos.map(e=>e.nome+" · "+e.estado).join(" / "):"")+'">'+dia+'</span>';
-  }
-  return '<article class="month-card"><h3>'+nomeMes+'</h3><div class="month-grid">'+dias.map(d=>'<b>'+d+'</b>').join("")+celulas+'</div></article>';
- }).join("");
  const lista=document.getElementById("calendarPeriodList");
- const formatar=v=>new Intl.DateTimeFormat("pt-PT",{day:"2-digit",month:"short"}).format(new Date(v+"T00:00:00"));
- const ordenados=[...eventos].sort((a,b)=>a.inicio.localeCompare(b.inicio));
- document.getElementById("calendarPeriodCount").textContent=ordenados.length+" períodos de exemplo";
- lista.innerHTML=ordenados.map(e=>{
-  const conflito=eventos.some(o=>o.id!==e.id&&intervaloColide(e.inicio,e.fim,o.inicio,o.fim));
-  const estado=conflito?"conflito":e.estado;
-  return '<article class="calendar-period"><div class="period-date"><strong>'+formatar(e.inicio)+' — '+formatar(e.fim)+'</strong><small>'+e.nome+'</small></div><span class="status-pill status-'+(estado==="conflito"?"rejeitado":estado)+'">'+(estado==="conflito"?"Sobreposição":estado==="aprovado"?"Aprovado":"Pendente")+'</span></article>';
- }).join("");
+ const contador=document.getElementById("calendarPeriodCount");
+ calendario.innerHTML='<div class="empty">A carregar pedidos de férias...</div>';
+ lista.innerHTML='<div class="empty">A carregar períodos...</div>';
+ try{
+  const {data,error}=await sb.rpc("rh_calendario_ferias",{p_ano:ano});
+  if(error)throw error;
+  const eventos=(data||[]).map((e,i)=>({
+   id:e.pedido_id||String(i),
+   nome:e.colaborador||"Colaborador",
+   inicio:String(e.data_inicio).slice(0,10),
+   fim:String(e.data_fim).slice(0,10),
+   estado:e.estado
+  })).filter(e=>e.inicio&&e.fim);
+  const meses=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+  const dias=["S","T","Q","Q","S","S","D"];
+  calendario.innerHTML=meses.map((nomeMes,mi)=>{
+   const primeiro=new Date(ano,mi,1);
+   const deslocamento=(primeiro.getDay()+6)%7;
+   const total=new Date(ano,mi+1,0).getDate();
+   let celulas="";
+   for(let vazio=0;vazio<deslocamento;vazio++)celulas+='<span class="calendar-day blank"></span>';
+   for(let dia=1;dia<=total;dia++){
+    const iso=ano+"-"+String(mi+1).padStart(2,"0")+"-"+String(dia).padStart(2,"0");
+    const ativos=eventos.filter(e=>e.inicio<=iso&&e.fim>=iso);
+    const conflito=ativos.length>1;
+    const classes=conflito?"conflict":ativos.some(e=>e.estado==="pendente")?"pending":ativos.length?"approved":"";
+    const dica=ativos.map(e=>e.nome+" · "+(e.estado==="aprovado"?"Aprovado":"Pendente")).join(" / ");
+    celulas+='<span class="calendar-day '+classes+'" title="'+escaparHTML(dica)+'">'+dia+'</span>';
+   }
+   return '<article class="month-card"><h3>'+nomeMes+'</h3><div class="month-grid">'+dias.map(d=>'<b>'+d+'</b>').join("")+celulas+'</div></article>';
+  }).join("");
+  const formatar=v=>new Intl.DateTimeFormat("pt-PT",{day:"2-digit",month:"short"}).format(new Date(v+"T00:00:00"));
+  const ordenados=[...eventos].sort((a,b)=>a.inicio.localeCompare(b.inicio));
+  contador.textContent=ordenados.length+" período(s)";
+  if(!ordenados.length){
+   lista.innerHTML='<div class="empty">Ainda não existem pedidos de férias pendentes ou aprovados para '+ano+'.</div>';
+   return;
+  }
+  lista.innerHTML=ordenados.map(e=>{
+   const conflito=eventos.some(o=>o.id!==e.id&&intervaloColide(e.inicio,e.fim,o.inicio,o.fim));
+   const estado=conflito?"conflito":e.estado;
+   const textoEstado=conflito?"Sobreposição":e.estado==="aprovado"?"Aprovado":"Pendente";
+   return '<article class="calendar-period"><div class="period-date"><strong>'+formatar(e.inicio)+' — '+formatar(e.fim)+'</strong><small>'+escaparHTML(e.nome)+'</small></div><span class="status-pill status-'+(estado==="conflito"?"rejeitado":estado)+'">'+textoEstado+'</span></article>';
+  }).join("");
+ }catch(err){
+  console.error("Calendário de férias:",err);
+  calendario.innerHTML='<div class="empty">Não foi possível carregar o calendário. Confirme se o script de ligação do calendário foi executado no Supabase.</div>';
+  lista.innerHTML='<div class="empty">'+escaparHTML(err.message||"Erro ao consultar os pedidos.")+'</div>';
+  contador.textContent="Indisponível";
+ }
 }
 document.getElementById("calendarYear")?.addEventListener("change",renderCalendarioFerias);
 
