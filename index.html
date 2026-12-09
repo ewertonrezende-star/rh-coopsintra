@@ -90,7 +90,7 @@ body::after{z-index:-1!important}
 @media(max-width:900px){.annual-calendar{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.annual-calendar{grid-template-columns:1fr 1fr;gap:8px}.month-card{padding:9px}.calendar-day{height:25px;font-size:10px}.calendar-period-list{grid-template-columns:1fr}.calendar-period{padding:11px}.calendar-legend{gap:10px}}
 
-</style>
+.rh-date-editor{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;padding:12px;border:1px solid rgba(255,255,255,.18);border-radius:12px}.rh-date-editor label{font-size:.85rem}.rh-date-editor input{width:100%;min-width:0;padding:10px;border-radius:8px;border:1px solid var(--line,#ccc);background:rgba(255,255,255,.9);color:#183322}.rh-date-editor button{grid-column:1/-1;justify-self:start}@media(max-width:600px){.rh-date-editor{grid-template-columns:1fr}}</style>
 </head>
 <body>
 <div id="login" class="loginpage">
@@ -280,10 +280,12 @@ async function carregarPedidosRH(){
   alvo.innerHTML=pedidos.map(p=>{
    const pessoa=mapa.get(p.colaborador_id)||{nome:"Colaborador",matricula:""};
    const estado=["pendente","aprovado","rejeitado"].includes(p.estado)?p.estado:"pendente";
-   return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-person">'+escaparHTML(pessoa.nome)+' · Matrícula '+escaparHTML(pessoa.matricula)+'</div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio?" · "+escaparHTML(p.hora_inicio.slice(0,5)):"")+(p.hora_fim?" – "+escaparHTML(p.hora_fim.slice(0,5)):"")+'</div><div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+'<label for="resposta-'+p.id+'">Resposta / observações para o colaborador</label><textarea class="rh-reply" id="resposta-'+p.id+'" placeholder="Escreva uma resposta (opcional)">'+escaparHTML(p.resposta_rh||"")+'</textarea><div class="rh-actions">'+(estado==="pendente"?'<button class="primary" type="button" data-decide="aprovado" data-id="'+p.id+'">Aprovar</button><button class="secondary" type="button" data-decide="rejeitado" data-id="'+p.id+'">Rejeitar</button>':'<button class="secondary" type="button" data-save="'+p.id+'">Guardar resposta</button>')+'</div></article>';
+   const editorFerias=p.tipo==="ferias"?'<div class="rh-date-editor"><label for="inicio-'+p.id+'">Alterar data de início</label><input type="date" id="inicio-'+p.id+'" value="'+escaparHTML(p.data_inicio||"")+'"><label for="fim-'+p.id+'">Alterar data de fim</label><input type="date" id="fim-'+p.id+'" value="'+escaparHTML(p.data_fim||"")+'"><button class="secondary" type="button" data-save-dates="'+p.id+'">Guardar novas datas</button></div>':"";
+   return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-person">'+escaparHTML(pessoa.nome)+' · Matrícula '+escaparHTML(pessoa.matricula)+'</div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio?" · "+escaparHTML(p.hora_inicio.slice(0,5)):"")+(p.hora_fim?" – "+escaparHTML(p.hora_fim.slice(0,5)):"")+'</div>'+editorFerias+'<div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+'<label for="resposta-'+p.id+'">Resposta / observações para o colaborador</label><textarea class="rh-reply" id="resposta-'+p.id+'" placeholder="Escreva uma resposta (opcional)">'+escaparHTML(p.resposta_rh||"")+'</textarea><div class="rh-actions">'+(estado==="pendente"?'<button class="primary" type="button" data-decide="aprovado" data-id="'+p.id+'">Aprovar</button><button class="secondary" type="button" data-decide="rejeitado" data-id="'+p.id+'">Rejeitar</button>':'<button class="secondary" type="button" data-save="'+p.id+'">Guardar resposta</button>')+'</div></article>';
   }).join("");
   alvo.querySelectorAll("[data-decide]").forEach(btn=>btn.addEventListener("click",()=>decidirPedido(btn.dataset.id,btn.dataset.decide)));
   alvo.querySelectorAll("[data-save]").forEach(btn=>btn.addEventListener("click",()=>guardarResposta(btn.dataset.save)));
+  alvo.querySelectorAll("[data-save-dates]").forEach(btn=>btn.addEventListener("click",()=>guardarDatasFerias(btn.dataset.saveDates)));
  }catch(e){alvo.innerHTML='<div class="empty">'+escaparHTML(e.message||"Erro ao carregar pedidos.")+'</div>';}
 }
 async function decidirPedido(id,estado){
@@ -306,6 +308,28 @@ async function decidirPedido(id,estado){
  }catch(err){
   toast("Falha ao guardar decisão: "+(err.message||"erro desconhecido"));
   if(botao){botao.disabled=false;botao.textContent=estado==="aprovado"?"Aprovar":"Rejeitar";}
+ }
+}
+async function guardarDatasFerias(id){
+ const inicio=document.getElementById("inicio-"+id)?.value;
+ const fim=document.getElementById("fim-"+id)?.value;
+ const botao=document.querySelector('[data-save-dates="'+id+'"]');
+ if(!inicio||!fim){toast("Preencha a data de início e a data de fim.");return;}
+ if(fim<inicio){toast("A data de fim não pode ser anterior à data de início.");return;}
+ if(botao){botao.disabled=true;botao.textContent="A guardar...";}
+ try{
+  const {data,error}=await sb.from("rh_pedidos")
+   .update({data_inicio:inicio,data_fim:fim,decidido_por:currentProfile.id,decidido_em:new Date().toISOString()})
+   .eq("id",id).eq("tipo","ferias")
+   .select("id,data_inicio,data_fim").maybeSingle();
+  if(error)throw error;
+  if(!data)throw new Error("Não foi possível alterar as datas. Verifique as permissões do painel RH.");
+  toast("Datas do pedido de férias atualizadas. O calendário será atualizado.");
+  await carregarPedidosRH();
+  if(typeof renderCalendarioFerias==="function")await renderCalendarioFerias();
+ }catch(err){
+  toast("Falha ao alterar as datas: "+(err.message||"erro desconhecido"));
+  if(botao){botao.disabled=false;botao.textContent="Guardar novas datas";}
  }
 }
 async function guardarResposta(id){
