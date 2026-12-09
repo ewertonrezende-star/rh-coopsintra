@@ -311,9 +311,8 @@ async function decidirPedido(id,estado){
  }
 }
 async function guardarDatasFerias(id,origem="rh"){
- const prefixo=origem==="cal"?"cal":"";
- const inicio=document.getElementById(prefixo+"Inicio-"+id)?.value;
- const fim=document.getElementById(prefixo+"Fim-"+id)?.value;
+ const inicio=document.getElementById((origem==="cal"?"calInicio-":"inicio-")+id)?.value;
+ const fim=document.getElementById((origem==="cal"?"calFim-":"fim-")+id)?.value;
  const botao=origem==="cal"?document.querySelector('[data-cal-save="'+id+'"]'):document.querySelector('[data-save-dates="'+id+'"]');
  if(!inicio||!fim){toast("Preencha a data de início e a data de fim.");return;}
  if(fim<inicio){toast("A data de fim não pode ser anterior à data de início.");return;}
