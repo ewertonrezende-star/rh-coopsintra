@@ -148,15 +148,17 @@ body::after{z-index:-1!important}
       <section id="page-form" class="hidden">
         <div class="heading"><div><div class="eyebrow">NOVO PEDIDO</div><h1 id="formTitle">Novo pedido</h1><p id="formSubtitle">Preencha os campos abaixo.</p></div></div>
         <div class="notice" id="formNotice">O pedido será guardado de forma segura e ficará disponível em «Os meus pedidos» para acompanhar o estado.</div>
+        <div id="holidayBalance" class="notice hidden" style="margin-bottom:16px"></div>
         <form class="formwrap" id="requestForm"><div class="formgrid" id="formFields"></div><div class="actions"><button type="submit" class="primary">Enviar pedido</button><button type="button" class="secondary" data-back>Cancelar</button></div></form>
       </section>
       <section id="page-calendar" class="hidden">
-        <div class="heading"><div><div class="eyebrow">PLANEAMENTO ANUAL</div><h1>Calendário de férias</h1><p>Consulte os períodos de férias distribuídos ao longo do ano.</p></div><div class="field" style="min-width:145px"><label for="calendarYear">Ano</label><select id="calendarYear"><option value="2026">2026</option><option value="2027" selected>2027</option><option value="2028">2028</option></select></div></div>
-        <div class="notice calendar-demo-note">Calendário partilhado: apresenta os pedidos de férias pendentes e aprovados. Os períodos coincidentes ficam assinalados para facilitar a decisão dos Recursos Humanos.</div>
+        <div class="heading"><div><div class="eyebrow">PLANEAMENTO ANUAL</div><h1 id="calendarTitle">Calendário de férias</h1><p id="calendarSubtitle">Consulte os períodos de férias da sua área.</p></div><div class="field" style="min-width:145px"><label for="calendarYear">Ano</label><select id="calendarYear"><option value="2026">2026</option><option value="2027" selected>2027</option><option value="2028">2028</option></select></div></div>
+        <div class="notice calendar-demo-note" id="calendarAreaNotice">Os períodos pendentes e aprovados da sua área são apresentados abaixo.</div>
+        <div id="calendarBalance" class="notice" style="margin:12px 0"></div>
         <div class="calendar-legend"><span><i class="legend-dot approved"></i> Aprovado</span><span><i class="legend-dot pending"></i> Pendente</span><span><i class="legend-dot conflict"></i> Sobreposição</span></div>
         <div id="annualCalendar" class="annual-calendar"></div>
         <div class="section calendar-periods"><div class="sectionhead"><h3>Períodos de férias do ano</h3><small id="calendarPeriodCount">Exemplos</small></div><div id="calendarPeriodList" class="calendar-period-list"></div></div>
-        <div class="notice" style="margin-top:18px">Quando ligarmos esta área aos pedidos reais, todos os colaboradores poderão consultar os períodos e o RH terá a identificação dos pedidos coincidentes para decidir qual aprovar.</div>
+        
       </section>
       <section id="page-rh" class="hidden"><div class="heading"><div><div class="eyebrow">GESTÃO DE RECURSOS HUMANOS</div><h1>Pedidos dos colaboradores</h1><p>Consulte, analise e responda aos pedidos submetidos.</p></div></div><div class="section"><div class="sectionhead"><h3>Pedidos recebidos</h3><small id="rhCount">A carregar...</small></div><div class="field" style="max-width:260px;margin-bottom:16px"><label for="rhFilter">Filtrar por estado</label><select id="rhFilter"><option value="pendente">Pendentes</option><option value="todos">Todos</option><option value="aprovado">Aprovados</option><option value="rejeitado">Rejeitados</option></select></div><div id="rhRequestsList" class="request-list"><div class="empty">A carregar pedidos...</div></div></div></section><section id="page-requests" class="hidden">
         <div class="heading"><div><div class="eyebrow">ÁREA PESSOAL</div><h1>Os meus pedidos</h1><p>Acompanhe os pedidos enviados aos Recursos Humanos.</p></div></div>
@@ -183,6 +185,9 @@ let currentProfile=null;
 
 function mostrarAplicacao(perfil){
   currentProfile = perfil;
+  const equipaRH = ["rh","superadmin"].includes(perfil.perfil);
+  const areaFerias = equipaRH ? "Escritório e Lojas" : (perfil.departamento === "Loja" ? "Lojas" : "Escritório");
+  document.getElementById("calendarTitle").textContent = "Calendário de férias — " + areaFerias;
   document.getElementById("login").classList.add("hidden");
   document.getElementById("app").classList.remove("hidden");
   document.getElementById("displayName").textContent = perfil.nome;
@@ -190,7 +195,6 @@ function mostrarAplicacao(perfil){
   document.getElementById("avatar").textContent = perfil.nome.trim().charAt(0).toUpperCase();
   const nomesPerfil = {superadmin:"Superadministrador",rh:"Recursos Humanos",colaborador:"Colaborador"};
   document.querySelector(".user small").textContent = nomesPerfil[perfil.perfil] || "Área pessoal";
-  const equipaRH = ["rh","superadmin"].includes(perfil.perfil);
   document.getElementById("rhNav").classList.toggle("hidden",!equipaRH);
   document.querySelector(".navlabel").textContent = equipaRH ? "PORTAL COOPSINTRA" : "ÁREA DO COLABORADOR";
   carregarPedidosRecentes();
@@ -199,7 +203,7 @@ function mostrarAplicacao(perfil){
 async function carregarPerfil(user){
   const {data: perfil, error} = await sb
     .from("rh_colaboradores")
-    .select("id, matricula, nome, perfil, ativo")
+    .select("id, matricula, nome, departamento, perfil, ativo")
     .eq("auth_user_id", user.id)
     .maybeSingle();
 
@@ -221,7 +225,24 @@ async function restaurarSessao(){
 }
 
 function showPage(page){if(page==="rh"&&!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Não tem permissões para aceder a esta área.");return;}currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":page==="rh"?"rh":page==="calendar"?"calendar":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=page==="rh"?"Gestão de pedidos RH":labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);if(page==="requests")carregarPedidos();if(page==="home")carregarPedidosRecentes();if(page==="rh")carregarPedidosRH();if(page==="calendar")renderCalendarioFerias();window.scrollTo(0,0)}
-function renderForm(type){const d=definitions[type];document.getElementById("formTitle").textContent=d.title;document.getElementById("formSubtitle").textContent=d.subtitle;document.getElementById("formNotice").textContent=type==="certificate"?"O envio de atestados e documentos será ligado ao armazenamento privado na próxima etapa. Não submeta documentos médicos nesta fase.":"O pedido será guardado de forma segura e ficará disponível em «Os meus pedidos» para acompanhar o estado.";document.getElementById("formFields").innerHTML=d.fields.map(([label,kind,name,required,opts])=>{let input=kind==="select"?'<select name="'+name+'" '+(required?'required':'')+'><option value="">Selecione</option>'+opts.map(o=>'<option>'+o+'</option>').join("")+'</select>':kind==="textarea"?'<textarea name="'+name+'" '+(required?'required':'')+'></textarea>':'<input type="'+kind+'" name="'+name+'" '+(required?'required':'')+'>';return '<div class="field '+(kind==="textarea"||kind==="file"?"full":"")+'"><label>'+label+(required?' *':'')+'</label>'+input+'</div>'}).join("")}
+function renderForm(type){
+ const d=definitions[type];
+ document.getElementById("formTitle").textContent=d.title;
+ document.getElementById("formSubtitle").textContent=d.subtitle;
+ document.getElementById("formNotice").textContent=type==="certificate"?"O envio de atestados e documentos será ligado ao armazenamento privado na próxima etapa. Não submeta documentos médicos nesta fase.":type==="holiday"?"O pedido reserva os dias enquanto aguarda decisão do RH. O saldo é calculado em dias úteis.":"O pedido será guardado de forma segura e ficará disponível em «Os meus pedidos» para acompanhar o estado.";
+ const painel=document.getElementById("holidayBalance");
+ painel.classList.toggle("hidden",type!=="holiday");
+ document.getElementById("formFields").innerHTML=d.fields.map(([label,kind,name,required,opts])=>{
+  let input=kind==="select"?'<select name="'+name+'" '+(required?'required':'')+'><option value="">Selecione</option>'+opts.map(o=>'<option>'+o+'</option>').join("")+'</select>':kind==="textarea"?'<textarea name="'+name+'" '+(required?'required':'')+'></textarea>':'<input type="'+kind+'" name="'+name+'" '+(required?'required':'')+'>';
+  return '<div class="field '+(kind==="textarea"||kind==="file"?"full":"")+'"><label>'+label+(required?' *':'')+'</label>'+input+'</div>';
+ }).join("");
+ if(type==="holiday"){
+  const inicio=document.querySelector('#requestForm [name="inicio"]');
+  const atualizar=()=>carregarSaldoFerias(inicio?.value?Number(inicio.value.slice(0,4)):new Date().getFullYear(),"holidayBalance");
+  inicio?.addEventListener("change",atualizar);
+  atualizar();
+ }
+}
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
 document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.open)));
 document.querySelectorAll("[data-back]").forEach(b=>b.addEventListener("click",()=>showPage("home")));
@@ -460,6 +481,7 @@ async function enviarPedido(e){
     if(error) throw error;
     toast("Pedido enviado e guardado com sucesso. Estado: Pendente.");
     form.reset();
+    if(tipo==="holiday") await carregarSaldoFerias(Number(payload.data_inicio.slice(0,4)),"holidayBalance");
     await carregarPedidosRecentes();
     showPage("requests");
   }catch(err){
@@ -470,12 +492,30 @@ async function enviarPedido(e){
 }
 
 
+async function carregarSaldoFerias(ano,alvoId){
+ const alvo=document.getElementById(alvoId);
+ if(!alvo||!currentProfile)return;
+ alvo.textContent="A consultar saldo de férias de "+ano+"...";
+ try{
+  const {data,error}=await sb.rpc("rh_saldo_ferias",{p_ano:ano});
+  if(error)throw error;
+  const s=data?.[0];
+  if(!s)throw new Error("Não foi possível obter o saldo.");
+  alvo.innerHTML='<strong>Saldo de férias '+ano+'</strong><br>Dias atribuídos: <strong>'+s.dias_atribuidos+'</strong> &nbsp;·&nbsp; Dias reservados (pendentes): <strong>'+s.dias_pendentes+'</strong> &nbsp;·&nbsp; Dias gozados (aprovados): <strong>'+s.dias_gozados+'</strong> &nbsp;·&nbsp; Dias disponíveis: <strong>'+s.dias_disponiveis+'</strong>';
+ }catch(err){alvo.textContent="Não foi possível consultar o saldo: "+(err.message||"erro desconhecido");}
+}
+
 function intervaloColide(a,b,c,d){return a<=d&&c<=b;}
 async function renderCalendarioFerias(){
  const ano=Number(document.getElementById("calendarYear")?.value||2027);
  const calendario=document.getElementById("annualCalendar");
  const lista=document.getElementById("calendarPeriodList");
  const contador=document.getElementById("calendarPeriodCount");
+ const areaFerias=["rh","superadmin"].includes(currentProfile?.perfil)?"Escritório e Lojas":(currentProfile?.departamento==="Loja"?"Lojas":"Escritório");
+ document.getElementById("calendarTitle").textContent="Calendário de férias — "+areaFerias;
+ document.getElementById("calendarSubtitle").textContent=areaFerias==="Escritório e Lojas"?"Consulta e gestão dos dois calendários.":"A consultar os pedidos de férias da área "+areaFerias+".";
+ document.getElementById("calendarAreaNotice").textContent=areaFerias==="Escritório e Lojas"?"Como RH/Superadmin, pode consultar os períodos do Escritório e de todas as Lojas.":"Este calendário apresenta apenas os pedidos pendentes e aprovados da área "+areaFerias+".";
+ carregarSaldoFerias(ano,"calendarBalance");
  calendario.innerHTML='<div class="empty">A carregar pedidos de férias...</div>';
  lista.innerHTML='<div class="empty">A carregar períodos...</div>';
  try{
