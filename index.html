@@ -127,7 +127,11 @@ body::after{z-index:-1!important}
     </div>
   </main>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const SUPABASE_URL = "https://pialrijbjtefydapmyll.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_cKO3edIxRECsvU4XT38IMw_z3_yLRYC";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const labels={home:"Início",absence:"Justificar falta",late:"Justificar atraso",certificate:"Enviar atestado",leave:"Registar afastamento",holiday:"Pedir férias",requests:"Os meus pedidos"};
 const definitions={
 absence:{title:"Justificação de falta",subtitle:"Indique o dia ou período da ausência e o motivo.",fields:[["Data da falta","date","date",true],["Período","select","periodo",true,["Dia completo","Manhã","Tarde","Outro"]],["Motivo","select","motivo",true,["Doença","Assistência à família","Assunto pessoal","Outro"]],["Descrição","textarea","descricao",true]]},
@@ -137,15 +141,87 @@ leave:{title:"Registo de afastamento",subtitle:"Comunique o período de afastame
 holiday:{title:"Pedido de férias",subtitle:"Indique as datas pretendidas. O pedido será analisado pelo RH.",fields:[["Data de início","date","inicio",true],["Data de fim","date","fim",true],["Observações","textarea","observacoes",false]]}
 };
 let currentPage="home";
+
+function mostrarAplicacao(perfil){
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  document.getElementById("displayName").textContent = perfil.nome;
+  document.getElementById("helloName").textContent = perfil.nome.split(" ")[0];
+  document.getElementById("avatar").textContent = perfil.nome.trim().charAt(0).toUpperCase();
+  const nomesPerfil = {superadmin:"Superadministrador",rh:"Recursos Humanos",colaborador:"Colaborador"};
+  document.querySelector(".user small").textContent = nomesPerfil[perfil.perfil] || "Área pessoal";
+}
+
+async function carregarPerfil(user){
+  const {data: perfil, error} = await sb
+    .from("rh_colaboradores")
+    .select("id, matricula, nome, perfil, ativo")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+
+  if(error) throw new Error("Não foi possível consultar o perfil. Verifique as políticas de acesso.");
+  if(!perfil || !perfil.ativo) throw new Error("Esta conta não está associada a um colaborador ativo.");
+  mostrarAplicacao(perfil);
+}
+
+async function restaurarSessao(){
+  const {data, error} = await sb.auth.getSession();
+  if(error) return;
+  if(data.session?.user){
+    try { await carregarPerfil(data.session.user); }
+    catch(e){
+      await sb.auth.signOut();
+      toast(e.message);
+    }
+  }
+}
+
 function showPage(page){currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);window.scrollTo(0,0)}
 function renderForm(type){const d=definitions[type];document.getElementById("formTitle").textContent=d.title;document.getElementById("formSubtitle").textContent=d.subtitle;document.getElementById("formFields").innerHTML=d.fields.map(([label,kind,name,required,opts])=>{let input=kind==="select"?'<select name="'+name+'" '+(required?'required':'')+'><option value="">Selecione</option>'+opts.map(o=>'<option>'+o+'</option>').join("")+'</select>':kind==="textarea"?'<textarea name="'+name+'" '+(required?'required':'')+'></textarea>':'<input type="'+kind+'" name="'+name+'" '+(required?'required':'')+'>';return '<div class="field '+(kind==="textarea"||kind==="file"?"full":"")+'"><label>'+label+(required?' *':'')+'</label>'+input+'</div>'}).join("")}
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
 document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.open)));
 document.querySelectorAll("[data-back]").forEach(b=>b.addEventListener("click",()=>showPage("home")));
-document.getElementById("loginForm").addEventListener("submit",e=>{e.preventDefault();toast("O ecrã está preparado. A autenticação individual será ligada ao Supabase antes de disponibilizar o acesso aos colaboradores.")});
-document.getElementById("logout").addEventListener("click",()=>{document.getElementById("app").classList.add("hidden");document.getElementById("login").classList.remove("hidden")});
+document.getElementById("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const matricula = document.getElementById("username").value.trim();
+  const password = document.getElementById("password").value;
+  const botao = e.currentTarget.querySelector('button[type="submit"]');
+
+  if(!/^\\d{1,10}$/.test(matricula)){
+    toast("Introduza o número de colaborador.");
+    return;
+  }
+
+  botao.disabled = true;
+  botao.textContent = "A validar acesso...";
+  try{
+    const emailInterno = matricula + "@rh.coopsintra.pt";
+    const {data, error} = await sb.auth.signInWithPassword({
+      email: emailInterno,
+      password
+    });
+    if(error || !data.user) throw new Error("Matrícula ou palavra-passe incorreta.");
+    await carregarPerfil(data.user);
+    document.getElementById("password").value = "";
+  }catch(err){
+    await sb.auth.signOut();
+    toast(err.message || "Não foi possível iniciar sessão.");
+  }finally{
+    botao.disabled = false;
+    botao.textContent = "Entrar na minha área";
+  }
+});
+
+document.getElementById("logout").addEventListener("click",async()=>{
+  await sb.auth.signOut();
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("login").classList.remove("hidden");
+  document.getElementById("username").value = "";
+  document.getElementById("password").value = "";
+});
 document.getElementById("requestForm").addEventListener("submit",e=>{e.preventDefault();toast("Pré-visualização concluída. O pedido não foi enviado nem guardado.")});
 function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),4500)}
 document.getElementById("today").textContent=new Intl.DateTimeFormat("pt-PT",{dateStyle:"long"}).format(new Date());
+restaurarSessao();
 </script>
 </body></html>
