@@ -56,6 +56,14 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 @media(max-width:520px){.content{padding:20px 10px}.topbar{padding:10px 12px}.loginbox{padding:24px 18px}.sidebar{padding:12px}.brand{padding-bottom:10px}}
 @media(prefers-reduced-motion:no-preference){.tile,.nav button,.primary,.secondary{transition:transform .18s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease}.tile:hover,.primary:hover{transform:translateY(-2px)}}
 
+
+/* Correção: permitir que o fundo fotográfico apareça atrás de toda a página */
+html,body{background:transparent!important}
+body{isolation:isolate;min-height:100vh}
+body::before{z-index:-2!important;display:block!important;background-position:center center!important;background-size:cover!important;background-repeat:no-repeat!important}
+body::after{z-index:-1!important}
+.loginpage{background:transparent!important}
+
 </style>
 </head>
 <body>
