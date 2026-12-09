@@ -66,7 +66,7 @@ body::after{z-index:-1!important}
 
 
 .request-list{display:grid;gap:12px}.request-card{background:rgba(255,255,255,.72);border:1px solid #dfe9e2;border-radius:12px;padding:14px 16px;display:grid;gap:7px}.request-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.request-title{font-weight:800;color:#1f6b33}.request-meta{font-size:12px;color:#596b5f}.request-answer{font-size:13px;color:#34483a;background:#edf4ef;border-radius:8px;padding:9px 11px}.status-pill{display:inline-flex;align-items:center;border-radius:99px;padding:4px 10px;font-size:11px;font-weight:800;text-transform:capitalize}.status-pendente{background:#fff1cf;color:#76550b}.status-aprovado{background:#dff2e4;color:#17612d}.status-rejeitado{background:#fbe2df;color:#9b2c22}
-</style>
+.rh-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.rh-actions .primary,.rh-actions .secondary{width:auto}.rh-reply{width:100%;min-height:64px;border:1px solid #d5e0d8;border-radius:9px;padding:10px;font:inherit;resize:vertical}.request-person{font-size:13px;font-weight:700;color:#354b3c}</style>
 </head>
 <body>
 <div id="login" class="loginpage">
@@ -97,7 +97,7 @@ body::after{z-index:-1!important}
       <button data-page="certificate"><span class="ico">▤</span> Atestados</button>
       <button data-page="leave"><span class="ico">◫</span> Afastamentos</button>
       <button data-page="holiday"><span class="ico">▦</span> Pedir férias</button>
-      <button data-page="requests"><span class="ico">☷</span> Os meus pedidos</button>
+      <button data-page="requests"><span class="ico">☷</span> Os meus pedidos</button><button data-page="rh" id="rhNav" class="hidden"><span class="ico">✓</span> Gestão de pedidos RH</button>
     </nav>
     <div class="sidefoot">Os seus dados e documentos são privados.<br>COOPSINTRA RH</div>
   </aside>
@@ -122,7 +122,7 @@ body::after{z-index:-1!important}
         <div class="notice" id="formNotice">O pedido será guardado de forma segura e ficará disponível em «Os meus pedidos» para acompanhar o estado.</div>
         <form class="formwrap" id="requestForm"><div class="formgrid" id="formFields"></div><div class="actions"><button type="submit" class="primary">Enviar pedido</button><button type="button" class="secondary" data-back>Cancelar</button></div></form>
       </section>
-      <section id="page-requests" class="hidden">
+      <section id="page-rh" class="hidden"><div class="heading"><div><div class="eyebrow">GESTÃO DE RECURSOS HUMANOS</div><h1>Pedidos dos colaboradores</h1><p>Consulte, analise e responda aos pedidos submetidos.</p></div></div><div class="section"><div class="sectionhead"><h3>Pedidos recebidos</h3><small id="rhCount">A carregar...</small></div><div class="field" style="max-width:260px;margin-bottom:16px"><label for="rhFilter">Filtrar por estado</label><select id="rhFilter"><option value="pendente">Pendentes</option><option value="todos">Todos</option><option value="aprovado">Aprovados</option><option value="rejeitado">Rejeitados</option></select></div><div id="rhRequestsList" class="request-list"><div class="empty">A carregar pedidos...</div></div></div></section><section id="page-requests" class="hidden">
         <div class="heading"><div><div class="eyebrow">ÁREA PESSOAL</div><h1>Os meus pedidos</h1><p>Acompanhe os pedidos enviados aos Recursos Humanos.</p></div></div>
         <div class="section"><div id="requestsList" class="request-list"><div class="empty">A carregar pedidos...</div></div></div>
       </section>
@@ -154,6 +154,9 @@ function mostrarAplicacao(perfil){
   document.getElementById("avatar").textContent = perfil.nome.trim().charAt(0).toUpperCase();
   const nomesPerfil = {superadmin:"Superadministrador",rh:"Recursos Humanos",colaborador:"Colaborador"};
   document.querySelector(".user small").textContent = nomesPerfil[perfil.perfil] || "Área pessoal";
+  const equipaRH = ["rh","superadmin"].includes(perfil.perfil);
+  document.getElementById("rhNav").classList.toggle("hidden",!equipaRH);
+  document.querySelector(".navlabel").textContent = equipaRH ? "PORTAL COOPSINTRA" : "ÁREA DO COLABORADOR";
   carregarPedidosRecentes();
 }
 
@@ -181,7 +184,7 @@ async function restaurarSessao(){
   }
 }
 
-function showPage(page){currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);if(page==="requests")carregarPedidos();if(page==="home")carregarPedidosRecentes();window.scrollTo(0,0)}
+function showPage(page){if(page==="rh"&&!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Não tem permissões para aceder a esta área.");return;}currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":page==="rh"?"rh":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=page==="rh"?"Gestão de pedidos RH":labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);if(page==="requests")carregarPedidos();if(page==="home")carregarPedidosRecentes();if(page==="rh")carregarPedidosRH();window.scrollTo(0,0)}
 function renderForm(type){const d=definitions[type];document.getElementById("formTitle").textContent=d.title;document.getElementById("formSubtitle").textContent=d.subtitle;document.getElementById("formNotice").textContent=type==="certificate"?"O envio de atestados e documentos será ligado ao armazenamento privado na próxima etapa. Não submeta documentos médicos nesta fase.":"O pedido será guardado de forma segura e ficará disponível em «Os meus pedidos» para acompanhar o estado.";document.getElementById("formFields").innerHTML=d.fields.map(([label,kind,name,required,opts])=>{let input=kind==="select"?'<select name="'+name+'" '+(required?'required':'')+'><option value="">Selecione</option>'+opts.map(o=>'<option>'+o+'</option>').join("")+'</select>':kind==="textarea"?'<textarea name="'+name+'" '+(required?'required':'')+'></textarea>':'<input type="'+kind+'" name="'+name+'" '+(required?'required':'')+'>';return '<div class="field '+(kind==="textarea"||kind==="file"?"full":"")+'"><label>'+label+(required?' *':'')+'</label>'+input+'</div>'}).join("")}
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
 document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.open)));
@@ -225,6 +228,46 @@ document.getElementById("logout").addEventListener("click",async()=>{
   document.getElementById("password").value = "";
 });
 document.getElementById("requestForm").addEventListener("submit",enviarPedido);
+
+document.getElementById("rhFilter").addEventListener("change",carregarPedidosRH);
+async function carregarPedidosRH(){
+ const alvo=document.getElementById("rhRequestsList");
+ if(!alvo||!currentProfile||!["rh","superadmin"].includes(currentProfile.perfil))return;
+ alvo.innerHTML='<div class="empty">A carregar pedidos...</div>';
+ try{
+  let q=sb.from("rh_pedidos").select("id,colaborador_id,tipo,data_ocorrencia,data_inicio,data_fim,hora_inicio,hora_fim,motivo,observacoes,estado,resposta_rh,criado_em").order("criado_em",{ascending:false});
+  const filtro=document.getElementById("rhFilter").value;if(filtro!=="todos")q=q.eq("estado",filtro);
+  const {data:pedidos,error}=await q;if(error)throw error;
+  document.getElementById("rhCount").textContent=(pedidos||[]).length+" pedido(s)";
+  if(!pedidos?.length){alvo.innerHTML='<div class="empty">Não existem pedidos neste filtro.</div>';return;}
+  const ids=[...new Set(pedidos.map(p=>p.colaborador_id))];
+  const {data:colabs,error:errCol}=await sb.from("rh_colaboradores").select("id,nome,matricula").in("id",ids);if(errCol)throw errCol;
+  const mapa=new Map((colabs||[]).map(x=>[x.id,x]));
+  alvo.innerHTML=pedidos.map(p=>{
+   const pessoa=mapa.get(p.colaborador_id)||{nome:"Colaborador",matricula:""};
+   const estado=["pendente","aprovado","rejeitado"].includes(p.estado)?p.estado:"pendente";
+   return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-person">'+escaparHTML(pessoa.nome)+' · Matrícula '+escaparHTML(pessoa.matricula)+'</div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio?" · "+escaparHTML(p.hora_inicio.slice(0,5)):"")+(p.hora_fim?" – "+escaparHTML(p.hora_fim.slice(0,5)):"")+'</div><div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+'<label for="resposta-'+p.id+'">Resposta / observações para o colaborador</label><textarea class="rh-reply" id="resposta-'+p.id+'" placeholder="Escreva uma resposta (opcional)">'+escaparHTML(p.resposta_rh||"")+'</textarea><div class="rh-actions">'+(estado==="pendente"?'<button class="primary" type="button" data-decide="aprovado" data-id="'+p.id+'">Aprovar</button><button class="secondary" type="button" data-decide="rejeitado" data-id="'+p.id+'">Rejeitar</button>':'<button class="secondary" type="button" data-save="'+p.id+'">Guardar resposta</button>')+'</div></article>';
+  }).join("");
+  alvo.querySelectorAll("[data-decide]").forEach(btn=>btn.addEventListener("click",()=>decidirPedido(btn.dataset.id,btn.dataset.decide)));
+  alvo.querySelectorAll("[data-save]").forEach(btn=>btn.addEventListener("click",()=>guardarResposta(btn.dataset.save)));
+ }catch(e){alvo.innerHTML='<div class="empty">'+escaparHTML(e.message||"Erro ao carregar pedidos.")+'</div>';}
+}
+async function decidirPedido(id,estado){
+ const resposta=document.getElementById("resposta-"+id)?.value.trim()||null;
+ if(estado==="rejeitado"&&!resposta&&!confirm("Rejeitar sem escrever uma justificação?"))return;
+ const {data:{user}}=await sb.auth.getUser();
+ const {error}=await sb.from("rh_pedidos").update({estado,resposta_rh:resposta,decidido_por:user.id,decidido_em:new Date().toISOString()}).eq("id",id).eq("estado","pendente");
+ if(error){toast("Não foi possível atualizar o pedido: "+error.message);return;}
+ toast(estado==="aprovado"?"Pedido aprovado.":"Pedido rejeitado.");carregarPedidosRH();
+}
+async function guardarResposta(id){
+ const resposta=document.getElementById("resposta-"+id)?.value.trim()||null;
+ const {data:{user}}=await sb.auth.getUser();
+ const {error}=await sb.from("rh_pedidos").update({resposta_rh:resposta,decidido_por:user.id,decidido_em:new Date().toISOString()}).eq("id",id);
+ if(error){toast("Não foi possível guardar a resposta: "+error.message);return;}
+ toast("Resposta guardada.");carregarPedidosRH();
+}
+
 
 function escaparHTML(valor){
   return String(valor ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
