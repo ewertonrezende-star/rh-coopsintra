@@ -224,6 +224,23 @@ body::after{z-index:-1!important}
 @media(max-width:1050px){.calendar-layout{grid-template-columns:minmax(0,1fr) 260px;gap:12px}.calendar-balance-panel{padding:15px}}
 @media(max-width:760px){.calendar-layout{grid-template-columns:1fr}.calendar-balance-panel{position:static;grid-row:1}.calendar-main{grid-row:2}.balance-remaining{padding:14px}.balance-remaining strong{font-size:46px}.balance-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.balance-stats>div{display:flex;flex-direction:column;align-items:flex-start;border:1px solid #e1eae2;border-radius:9px;padding:9px}.balance-stats small{font-size:10px}.balance-stats strong{font-size:16px}}
 
+
+/* Placar de saldo no formulário Pedir férias */
+.holiday-balance-panel{margin:0 0 18px;padding:20px 22px;border:1px solid rgba(255,255,255,.35);border-radius:16px;background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(235,246,237,.97));color:#203b2a;box-shadow:0 12px 30px rgba(0,0,0,.13)}
+.holiday-balance-heading{display:flex;align-items:center;gap:12px;padding-bottom:15px;border-bottom:1px solid #dce8de}
+.holiday-balance-heading>div{display:flex;flex-direction:column;gap:3px}
+.holiday-balance-heading strong{font-size:17px;color:#1c4c2b}
+.holiday-balance-heading small{font-size:12px;color:#728075}
+.holiday-balance-body{display:grid;grid-template-columns:minmax(190px,.8fr) minmax(0,1.5fr);gap:20px;align-items:stretch;padding-top:16px}
+.holiday-balance-panel .balance-remaining{margin:0;min-height:130px}
+.holiday-balance-panel .balance-remaining strong{font-size:60px}
+.holiday-balance-panel .balance-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}
+.holiday-balance-panel .balance-stats>div{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:10px;padding:15px;border:1px solid #e1eae2;border-radius:11px;background:rgba(255,255,255,.72)}
+.holiday-balance-panel .balance-stats small{font-size:12px;line-height:1.35}
+.holiday-balance-panel .balance-stats strong{font-size:25px}
+.holiday-balance-panel .balance-footnote{margin:13px 0 0}
+@media(max-width:760px){.holiday-balance-panel{padding:16px}.holiday-balance-body{grid-template-columns:1fr;gap:12px}.holiday-balance-panel .balance-remaining{min-height:105px}.holiday-balance-panel .balance-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.holiday-balance-panel .balance-stats>div{padding:10px}.holiday-balance-panel .balance-stats small{font-size:10px}.holiday-balance-panel .balance-stats strong{font-size:20px}}
+
 </style>
 </head>
 <body>
@@ -280,7 +297,7 @@ body::after{z-index:-1!important}
       <section id="page-form" class="hidden">
         <div class="heading"><div><div class="eyebrow">NOVO PEDIDO</div><h1 id="formTitle">Novo pedido</h1><p id="formSubtitle">Preencha os campos abaixo.</p></div></div>
         <div class="notice" id="formNotice">O pedido será guardado de forma segura e ficará disponível em «Os meus pedidos» para acompanhar o estado.</div>
-        <div id="holidayBalance" class="notice hidden" style="margin-bottom:16px"></div>
+        <div id="holidayBalance" class="holiday-balance-panel hidden" aria-live="polite"></div>
         <form class="formwrap" id="requestForm"><div class="formgrid" id="formFields"></div><div class="actions"><button type="submit" class="primary">Enviar pedido</button><button type="button" class="secondary" data-back>Cancelar</button></div></form>
       </section>
       <section id="page-calendar" class="hidden">
@@ -636,7 +653,7 @@ async function carregarSaldoFerias(ano,alvoId){
   if(error)throw error;
   const s=data?.[0];
   if(!s)throw new Error("Não foi possível obter o saldo.");
-  alvo.innerHTML='<strong>Saldo de férias '+ano+'</strong><br>Dias atribuídos: <strong>'+s.dias_atribuidos+'</strong> &nbsp;·&nbsp; Dias reservados (pendentes): <strong>'+s.dias_pendentes+'</strong> &nbsp;·&nbsp; Dias gozados (aprovados): <strong>'+s.dias_gozados+'</strong> &nbsp;·&nbsp; Dias disponíveis: <strong>'+s.dias_disponiveis+'</strong>';
+  alvo.innerHTML='<div class="holiday-balance-heading"><span class="balance-icon">✦</span><div><strong>O meu saldo de férias</strong><small>Direito anual · '+ano+'</small></div></div><div class="holiday-balance-body"><div class="balance-remaining"><strong>'+s.dias_disponiveis+'</strong><span>dias restantes</span></div><div class="balance-stats"><div><small>Dias atribuídos</small><strong>'+s.dias_atribuidos+'</strong></div><div><small>Já gozados</small><strong>'+s.dias_gozados+'</strong></div><div><small>Por aprovar</small><strong>'+s.dias_pendentes+'</strong></div></div></div><p class="balance-footnote">Os pedidos pendentes ficam reservados até decisão dos Recursos Humanos.</p>';
  }catch(err){alvo.textContent="Não foi possível consultar o saldo: "+(err.message||"erro desconhecido");}
 }
 
