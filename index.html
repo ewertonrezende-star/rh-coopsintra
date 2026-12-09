@@ -262,7 +262,7 @@ async function decidirPedido(id,estado){
   const {data:{user},error:userError}=await sb.auth.getUser();
   if(userError||!user)throw new Error("A sessão expirou. Saia e entre novamente.");
   const {data,error}=await sb.from("rh_pedidos")
-   .update({estado:estado,resposta_rh:resposta,decidido_por:user.id,decidido_em:new Date().toISOString()})
+   .update({estado:estado,resposta_rh:resposta,decidido_por:currentProfile.id,decidido_em:new Date().toISOString()})
    .eq("id",id).eq("estado","pendente")
    .select("id,estado").maybeSingle();
   if(error)throw error;
@@ -277,7 +277,7 @@ async function decidirPedido(id,estado){
 async function guardarResposta(id){
  const resposta=document.getElementById("resposta-"+id)?.value.trim()||null;
  const {data:{user}}=await sb.auth.getUser();
- const {error}=await sb.from("rh_pedidos").update({resposta_rh:resposta,decidido_por:user.id,decidido_em:new Date().toISOString()}).eq("id",id);
+ const {error}=await sb.from("rh_pedidos").update({resposta_rh:resposta,decidido_por:currentProfile.id,decidido_em:new Date().toISOString()}).eq("id",id);
  if(error){toast("Não foi possível guardar a resposta: "+error.message);return;}
  toast("Resposta guardada.");carregarPedidosRH();
 }
