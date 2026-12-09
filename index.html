@@ -74,15 +74,27 @@ body::after{z-index:-1!important}
 .legend-dot{width:10px;height:10px;border-radius:3px;display:inline-block}
 .legend-dot.approved{background:#62b77a}.legend-dot.pending{background:#e8bd62}.legend-dot.conflict{background:#d9786e}
 .annual-calendar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.month-card{background:rgba(255,255,255,.92);color:#203126;border:1px solid rgba(255,255,255,.55);border-radius:14px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.month-card{background:rgba(255,255,255,.94);color:#203126;border:1px solid rgba(255,255,255,.55);border-radius:14px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,.12);cursor:pointer;text-align:left;width:100%;transition:transform .18s,box-shadow .18s}
+.month-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,.18)}
 .month-card h3{margin:0 0 10px;color:#1f6b33;font-size:14px}
 .month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
 .month-grid b{font-size:10px;color:#839087;font-weight:700;padding:3px 0}
-.calendar-day{height:27px;display:grid;place-items:center;border-radius:6px;font-size:11px;color:#34443a;background:#f1f5f2}
+.calendar-day{height:27px;display:grid;place-items:center;border-radius:6px;font-size:11px;color:#34443a;background:#f1f5f2;min-width:0}
 .calendar-day.blank{background:transparent}
 .calendar-day.approved{background:#d9efdf;color:#176b35;font-weight:800}
 .calendar-day.pending{background:#fff0cd;color:#8b5a12;font-weight:800}
 .calendar-day.conflict{background:#f8d9d5;color:#a52c25;font-weight:900;outline:1px solid #d9786e}
+.calendar-month-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.calendar-month-toolbar button{border:1px solid #d5e0d8;border-radius:9px;padding:9px 14px;background:#fff;color:#245333;font-weight:800;cursor:pointer}
+.calendar-month-toolbar strong{color:#fff;font-size:18px}
+.calendar-month-view{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.calendar-month-view .weekday{color:#e5eee7;text-align:center;font-size:12px;font-weight:800;padding:7px 0}
+.calendar-date-cell{min-height:112px;background:rgba(255,255,255,.96);border:1px solid #dce7df;border-radius:10px;padding:7px;min-width:0;color:#25392b}
+.calendar-date-cell .date-number{font-weight:900;font-size:13px;margin-bottom:5px}
+.calendar-date-cell.blank{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.08)}
+.calendar-date-cell .date-event{display:block;font-size:10px;line-height:1.25;padding:4px 5px;border-radius:5px;margin-top:3px;overflow-wrap:anywhere;background:#d9efdf;color:#176b35}
+.calendar-date-cell .date-event.pending{background:#fff0cd;color:#8b5a12}
+.calendar-date-cell .date-event.conflict{background:#f8d9d5;color:#a52c25}
 .calendar-periods{margin-top:18px}
 .calendar-period-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .calendar-period{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid #e3ebe5;border-radius:10px;background:#fff}
@@ -506,6 +518,7 @@ async function carregarSaldoFerias(ano,alvoId){
 }
 
 function intervaloColide(a,b,c,d){return a<=d&&c<=b;}
+let selectedCalendarMonth=null;
 async function renderCalendarioFerias(){
  const ano=Number(document.getElementById("calendarYear")?.value||2027);
  const calendario=document.getElementById("annualCalendar");
@@ -522,35 +535,46 @@ async function renderCalendarioFerias(){
   const {data,error}=await sb.rpc("rh_calendario_ferias",{p_ano:ano});
   if(error)throw error;
   const eventos=(data||[]).map((e,i)=>({
-   id:e.pedido_id||String(i),
-   nome:e.colaborador||"Colaborador",
-   inicio:String(e.data_inicio).slice(0,10),
-   fim:String(e.data_fim).slice(0,10),
-   estado:e.estado
+   id:e.pedido_id||String(i),nome:e.colaborador||"Colaborador",
+   inicio:String(e.data_inicio).slice(0,10),fim:String(e.data_fim).slice(0,10),estado:e.estado
   })).filter(e=>e.inicio&&e.fim);
   const meses=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
   const dias=["S","T","Q","Q","S","S","D"];
-  calendario.innerHTML=meses.map((nomeMes,mi)=>{
-   const primeiro=new Date(ano,mi,1);
-   const deslocamento=(primeiro.getDay()+6)%7;
-   const total=new Date(ano,mi+1,0).getDate();
-   let celulas="";
-   for(let vazio=0;vazio<deslocamento;vazio++)celulas+='<span class="calendar-day blank"></span>';
+  const montarDias=(mi,detalhado)=>{
+   const primeiro=new Date(ano,mi,1),deslocamento=(primeiro.getDay()+6)%7,total=new Date(ano,mi+1,0).getDate();
+   let html="";
+   for(let vazio=0;vazio<deslocamento;vazio++)html+=detalhado?'<div class="calendar-date-cell blank"></div>':'<span class="calendar-day blank"></span>';
    for(let dia=1;dia<=total;dia++){
     const iso=ano+"-"+String(mi+1).padStart(2,"0")+"-"+String(dia).padStart(2,"0");
     const ativos=eventos.filter(e=>e.inicio<=iso&&e.fim>=iso);
     const conflito=ativos.length>1;
-    const classes=conflito?"conflict":ativos.some(e=>e.estado==="pendente")?"pending":ativos.length?"approved":"";
-    const dica=ativos.map(e=>e.nome+" · "+(e.estado==="aprovado"?"Aprovado":"Pendente")).join(" / ");
-    celulas+='<span class="calendar-day '+classes+'" title="'+escaparHTML(dica)+'">'+dia+'</span>';
+    const classe=conflito?"conflict":ativos.some(e=>e.estado==="pendente")?"pending":ativos.length?"approved":"";
+    if(detalhado){
+     const nomes=ativos.map(e=>'<span class="date-event '+(conflito?"conflict":e.estado==="pendente"?"pending":"")+'" title="'+escaparHTML(e.nome+" · "+(e.estado==="aprovado"?"Aprovado":"Pendente"))+'">'+escaparHTML(e.nome)+'</span>').join("");
+     html+='<div class="calendar-date-cell"><div class="date-number">'+dia+'</div>'+nomes+'</div>';
+    }else html+='<span class="calendar-day '+classe+'" title="'+escaparHTML(ativos.map(e=>e.nome).join(" / "))+'">'+dia+'</span>';
    }
-   return '<article class="month-card"><h3>'+nomeMes+'</h3><div class="month-grid">'+dias.map(d=>'<b>'+d+'</b>').join("")+celulas+'</div></article>';
-  }).join("");
+   return html;
+  };
+  if(selectedCalendarMonth===null){
+   calendario.innerHTML=meses.map((nomeMes,mi)=>'<button type="button" class="month-card" data-calendar-month="'+mi+'"><h3>'+nomeMes+'</h3><div class="month-grid">'+dias.map(d=>'<b>'+d+'</b>').join("")+montarDias(mi,false)+'</div></button>').join("");
+   calendario.querySelectorAll("[data-calendar-month]").forEach(btn=>btn.addEventListener("click",()=>{
+    selectedCalendarMonth=Number(btn.dataset.calendarMonth);
+    renderCalendarioFerias();
+   }));
+  }else{
+   const mi=selectedCalendarMonth;
+   calendario.innerHTML='<div class="calendar-month-toolbar"><button type="button" id="calendarBackYear">← Ver os 12 meses</button><strong>'+meses[mi]+' '+ano+'</strong><div><button type="button" id="calendarPrevMonth" '+(mi===0?'disabled':'')+'>‹</button> <button type="button" id="calendarNextMonth" '+(mi===11?'disabled':'')+'>›</button></div></div><div class="calendar-month-view">'+dias.map(d=>'<div class="weekday">'+d+'</div>').join("")+montarDias(mi,true)+'</div>';
+   document.getElementById("calendarBackYear").addEventListener("click",()=>{selectedCalendarMonth=null;renderCalendarioFerias()});
+   document.getElementById("calendarPrevMonth").addEventListener("click",()=>{if(selectedCalendarMonth>0){selectedCalendarMonth--;renderCalendarioFerias()}});
+   document.getElementById("calendarNextMonth").addEventListener("click",()=>{if(selectedCalendarMonth<11){selectedCalendarMonth++;renderCalendarioFerias()}});
+  }
   const formatar=v=>new Intl.DateTimeFormat("pt-PT",{day:"2-digit",month:"short"}).format(new Date(v+"T00:00:00"));
-  const ordenados=[...eventos].sort((a,b)=>a.inicio.localeCompare(b.inicio));
-  contador.textContent=ordenados.length+" período(s)";
+  const eventosVisiveis=selectedCalendarMonth===null?eventos:eventos.filter(e=>e.inicio<=ano+"-"+String(selectedCalendarMonth+1).padStart(2,"0")+"-"+String(new Date(ano,selectedCalendarMonth+1,0).getDate()).padStart(2,"0")&&e.fim>=ano+"-"+String(selectedCalendarMonth+1).padStart(2,"0")+"-01");
+  const ordenados=[...eventosVisiveis].sort((a,b)=>a.inicio.localeCompare(b.inicio));
+  contador.textContent=ordenados.length+" período(s)"+(selectedCalendarMonth===null?" no ano":" em "+meses[selectedCalendarMonth]);
   if(!ordenados.length){
-   lista.innerHTML='<div class="empty">Ainda não existem pedidos de férias pendentes ou aprovados para '+ano+'.</div>';
+   lista.innerHTML='<div class="empty">Ainda não existem pedidos de férias pendentes ou aprovados para '+(selectedCalendarMonth===null?ano:meses[selectedCalendarMonth]+" de "+ano)+'.</div>';
    return;
   }
   lista.innerHTML=ordenados.map(e=>{
@@ -579,7 +603,7 @@ async function renderCalendarioFerias(){
   contador.textContent="Indisponível";
  }
 }
-document.getElementById("calendarYear")?.addEventListener("change",renderCalendarioFerias);
+document.getElementById("calendarYear")?.addEventListener("change",()=>{selectedCalendarMonth=null;renderCalendarioFerias()});
 
 function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),4500)}
 document.getElementById("today").textContent=new Intl.DateTimeFormat("pt-PT",{dateStyle:"long"}).format(new Date());
