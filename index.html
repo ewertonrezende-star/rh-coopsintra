@@ -66,7 +66,7 @@ body::after{z-index:-1!important}
 
 
 .request-list{display:grid;gap:12px}.request-card{background:rgba(255,255,255,.72);border:1px solid #dfe9e2;border-radius:12px;padding:14px 16px;display:grid;gap:7px}.request-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.request-title{font-weight:800;color:#1f6b33}.request-meta{font-size:12px;color:#596b5f}.request-answer{font-size:13px;color:#34483a;background:#edf4ef;border-radius:8px;padding:9px 11px}.status-pill{display:inline-flex;align-items:center;border-radius:99px;padding:4px 10px;font-size:11px;font-weight:800;text-transform:capitalize}.status-pendente{background:#fff1cf;color:#76550b}.status-aprovado{background:#dff2e4;color:#17612d}.status-rejeitado{background:#fbe2df;color:#9b2c22}
-.rh-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.rh-actions .primary,.rh-actions .secondary{width:auto}.rh-reply{width:100%;min-height:64px;border:1px solid #d5e0d8;border-radius:9px;padding:10px;font:inherit;resize:vertical}.request-person{font-size:13px;font-weight:700;color:#354b3c}</style>
+.rh-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.rh-actions .primary,.rh-actions .secondary{width:auto}.rh-reply{width:100%;min-height:64px;border:1px solid #d5e0d8;border-radius:9px;padding:10px;font:inherit;resize:vertical}.request-person{font-size:13px;font-weight:700;color:#354b3c}.rh-actions button{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:112px!important;min-height:42px!important;padding:11px 18px!important;font-size:13px!important;font-weight:800!important;line-height:1.2!important;letter-spacing:0!important;opacity:1!important;visibility:visible!important;cursor:pointer!important;border:1px solid transparent!important}.rh-actions button[data-decide="aprovado"]{background:#176b3a!important;color:#fff!important}.rh-actions button[data-decide="rejeitado"]{background:#fff!important;color:#a52c25!important;border:1px solid #d9a09b!important}.rh-actions button:disabled{opacity:.55!important;cursor:wait!important}</style>
 </head>
 <body>
 <div id="login" class="loginpage">
@@ -253,12 +253,26 @@ async function carregarPedidosRH(){
  }catch(e){alvo.innerHTML='<div class="empty">'+escaparHTML(e.message||"Erro ao carregar pedidos.")+'</div>';}
 }
 async function decidirPedido(id,estado){
+ const botao=document.querySelector('[data-decide][data-id="'+id+'"][data-decide="'+estado+'"]');
  const resposta=document.getElementById("resposta-"+id)?.value.trim()||null;
- if(estado==="rejeitado"&&!resposta&&!confirm("Rejeitar sem escrever uma justificação?"))return;
- const {data:{user}}=await sb.auth.getUser();
- const {error}=await sb.from("rh_pedidos").update({estado,resposta_rh:resposta,decidido_por:user.id,decidido_em:new Date().toISOString()}).eq("id",id).eq("estado","pendente");
- if(error){toast("Não foi possível atualizar o pedido: "+error.message);return;}
- toast(estado==="aprovado"?"Pedido aprovado.":"Pedido rejeitado.");carregarPedidosRH();
+ if(!["aprovado","rejeitado"].includes(estado)){toast("Decisão inválida.");return;}
+ if(estado==="rejeitado"&&!resposta){toast("Escreva uma justificação antes de rejeitar o pedido.");document.getElementById("resposta-"+id)?.focus();return;}
+ if(botao){botao.disabled=true;botao.textContent="A guardar...";}
+ try{
+  const {data:{user},error:userError}=await sb.auth.getUser();
+  if(userError||!user)throw new Error("A sessão expirou. Saia e entre novamente.");
+  const {data,error}=await sb.from("rh_pedidos")
+   .update({estado:estado,resposta_rh:resposta,decidido_por:user.id,decidido_em:new Date().toISOString()})
+   .eq("id",id).eq("estado","pendente")
+   .select("id,estado").maybeSingle();
+  if(error)throw error;
+  if(!data)throw new Error("O pedido não foi atualizado. Pode já ter sido decidido ou a sua conta não ter permissão para alterar pedidos. Verifique as políticas de acesso (RLS) da tabela rh_pedidos.");
+  toast(estado==="aprovado"?"Pedido aprovado com sucesso.":"Pedido rejeitado com sucesso.");
+  await carregarPedidosRH();
+ }catch(err){
+  toast("Falha ao guardar decisão: "+(err.message||"erro desconhecido"));
+  if(botao){botao.disabled=false;botao.textContent=estado==="aprovado"?"Aprovar":"Rejeitar";}
+ }
 }
 async function guardarResposta(id){
  const resposta=document.getElementById("resposta-"+id)?.value.trim()||null;
