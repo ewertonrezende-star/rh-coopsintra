@@ -241,6 +241,92 @@ body::after{z-index:-1!important}
 .holiday-balance-panel .balance-footnote{margin:13px 0 0}
 @media(max-width:760px){.holiday-balance-panel{padding:16px}.holiday-balance-body{grid-template-columns:1fr;gap:12px}.holiday-balance-panel .balance-remaining{min-height:105px}.holiday-balance-panel .balance-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.holiday-balance-panel .balance-stats>div{padding:10px}.holiday-balance-panel .balance-stats small{font-size:10px}.holiday-balance-panel .balance-stats strong{font-size:20px}}
 
+
+
+/* CORREÇÃO DEFINITIVA — mês ampliado do calendário de férias */
+.calendar-layout,
+.calendar-main,
+#annualCalendar,
+.calendar-month-scroll{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+.calendar-month-scroll{
+  overflow-x:visible;
+  overflow-y:visible;
+  padding:2px 0 12px;
+}
+.calendar-month-view{
+  display:grid!important;
+  grid-template-columns:repeat(7,minmax(0,1fr))!important;
+  grid-auto-rows:minmax(108px,auto)!important;
+  gap:8px!important;
+  width:100%!important;
+  min-width:0!important;
+  align-items:stretch;
+  box-sizing:border-box;
+}
+.calendar-month-view .weekday{
+  min-width:0;
+  min-height:38px;
+  padding:8px 2px;
+  font-size:12px;
+  box-sizing:border-box;
+}
+.calendar-month-view .calendar-date-cell,
+.calendar-month-view .calendar-date-cell.blank{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  min-height:108px;
+  height:auto;
+  padding:8px;
+  overflow-wrap:anywhere;
+}
+.calendar-month-view .calendar-date-cell .date-number{
+  font-size:15px;
+}
+.calendar-month-view .calendar-date-cell .date-event{
+  min-width:0;
+  font-size:10px;
+  line-height:1.25;
+  padding:5px 6px;
+}
+.calendar-month-toolbar{
+  width:100%;
+  box-sizing:border-box;
+}
+@media(max-width:760px){
+  .calendar-month-view{
+    grid-template-columns:repeat(7,minmax(0,1fr))!important;
+    grid-auto-rows:minmax(76px,auto)!important;
+    gap:4px!important;
+    min-width:0!important;
+  }
+  .calendar-month-view .weekday{
+    min-height:32px;
+    font-size:10px;
+    padding:5px 1px;
+  }
+  .calendar-month-view .calendar-date-cell,
+  .calendar-month-view .calendar-date-cell.blank{
+    min-height:76px;
+    padding:4px;
+    border-radius:7px;
+  }
+  .calendar-month-view .calendar-date-cell .date-number{
+    font-size:12px;
+    padding-bottom:4px;
+  }
+  .calendar-month-view .calendar-date-cell .date-event{
+    font-size:8px;
+    line-height:1.15;
+    padding:3px;
+  }
+}
+
 </style>
 </head>
 <body>
