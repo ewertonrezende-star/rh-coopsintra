@@ -442,6 +442,23 @@ body::after{z-index:-1!important}
 /* =========================================================
    CALENDÁRIO MENSAL — CORREÇÃO FINAL (mês completo + células altas)
    ========================================================= */
+
+/* CRÍTICO: na vista mensal o contentor NÃO pode ficar em grelha de 3/4 colunas
+   (isso esmagava o calendário à direita e transformava os dias em pilares) */
+#annualCalendar.month-mode,
+#annualCalendar:has(.calendar-month-view){
+  display:block!important;
+  grid-template-columns:none!important;
+  width:100%!important;
+  max-width:100%!important;
+}
+#annualCalendar.month-mode > .calendar-month-toolbar,
+#annualCalendar.month-mode > .calendar-month-scroll{
+  display:block!important;
+  width:100%!important;
+  max-width:100%!important;
+}
+
 .calendar-layout,
 .calendar-main,
 #annualCalendar,
@@ -1064,12 +1081,17 @@ async function renderCalendarioFerias(){
    return html;
   };
   if(selectedCalendarMonth===null){
+   calendario.classList.add("annual-calendar");
+   calendario.classList.remove("month-mode");
    calendario.innerHTML=meses.map((nomeMes,mi)=>'<button type="button" class="month-card" data-calendar-month="'+mi+'"><h3>'+nomeMes+'</h3><div class="month-grid">'+dias.map(d=>'<b>'+d+'</b>').join("")+montarDias(mi,false)+'</div></button>').join("");
    calendario.querySelectorAll("[data-calendar-month]").forEach(btn=>btn.addEventListener("click",()=>{
     selectedCalendarMonth=Number(btn.dataset.calendarMonth);
     renderCalendarioFerias();
    }));
   }else{
+   // Vista mensal: remover grelha anual (3/4 colunas) que esmagava as células em pilares
+   calendario.classList.remove("annual-calendar");
+   calendario.classList.add("month-mode");
    const mi=selectedCalendarMonth;
    const diasMes=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
    calendario.innerHTML='<div class="calendar-month-toolbar"><button type="button" id="calendarBackYear">← Ver os 12 meses</button><div class="calendar-month-heading"><span>PLANEAMENTO MENSAL</span><strong>'+meses[mi]+' '+ano+'</strong></div><div class="calendar-month-arrows"><button type="button" id="calendarPrevMonth" aria-label="Mês anterior" '+(mi===0?'disabled':'')+'>‹</button><button type="button" id="calendarNextMonth" aria-label="Mês seguinte" '+(mi===11?'disabled':'')+'>›</button></div></div><div class="calendar-month-scroll"><div class="calendar-month-view">'+diasMes.map(d=>'<div class="weekday">'+d+'</div>').join("")+montarDias(mi,true)+'</div></div>';
