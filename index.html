@@ -251,17 +251,18 @@ body::after{z-index:-1!important}
   width:100%;
   max-width:100%;
   min-width:0;
-  overflow:visible;
-  padding:2px 0 12px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  padding:2px 0 14px;
   box-sizing:border-box;
 }
 .calendar-month-view{
   display:grid!important;
-  grid-template-columns:repeat(7,minmax(0,1fr))!important;
+  grid-template-columns:repeat(7,minmax(150px,1fr))!important;
   grid-auto-rows:auto!important;
-  gap:8px!important;
+  gap:10px!important;
   width:100%!important;
-  min-width:0!important;
+  min-width:1120px!important;
   align-items:stretch;
   box-sizing:border-box;
 }
@@ -280,7 +281,7 @@ body::after{z-index:-1!important}
   min-height:0!important;
   height:auto;
   aspect-ratio:1 / 1;
-  padding:8px;
+  padding:10px;
   overflow-x:hidden;
   overflow-y:auto;
   overflow-wrap:anywhere;
@@ -302,10 +303,10 @@ body::after{z-index:-1!important}
 }
 @media(max-width:760px){
   .calendar-month-view{
-    grid-template-columns:repeat(7,minmax(0,1fr))!important;
+    grid-template-columns:repeat(7,minmax(132px,1fr))!important;
     grid-auto-rows:auto!important;
-    gap:4px!important;
-    min-width:0!important;
+    gap:7px!important;
+    min-width:980px!important;
   }
   .calendar-month-view .weekday{
     min-height:32px;
@@ -316,7 +317,7 @@ body::after{z-index:-1!important}
   .calendar-month-view .calendar-date-cell.blank{
     min-height:0!important;
     aspect-ratio:1 / 1;
-    padding:4px;
+    padding:7px;
     border-radius:7px;
   }
   .calendar-month-view .calendar-date-cell .date-number{
