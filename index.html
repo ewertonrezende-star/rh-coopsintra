@@ -420,6 +420,25 @@ body::after{z-index:-1!important}
 @media(max-width:760px){.calendar-month-toolbar{grid-template-columns:1fr auto!important;gap:9px!important;padding:11px!important}.calendar-month-toolbar>button:first-child{grid-column:1/-1;justify-self:start}.calendar-month-heading{text-align:left}.calendar-month-heading strong{font-size:19px!important}.calendar-month-view{grid-template-columns:repeat(7,minmax(0,1fr))!important;grid-auto-rows:minmax(88px,auto)!important;gap:4px!important}.calendar-month-view .weekday{min-height:30px!important;font-size:9px!important;padding:4px 0!important}.calendar-month-view .calendar-date-cell,.calendar-month-view .calendar-date-cell.blank{min-height:88px!important;padding:5px!important;border-radius:7px!important;gap:3px!important}.calendar-month-view .calendar-date-cell .date-number{font-size:11px!important;padding-bottom:4px!important}.calendar-month-view .calendar-date-cell .date-event{font-size:7px!important;padding:3px 4px!important;line-height:1.1!important}.calendar-month-arrows button{width:34px;height:34px;font-size:21px!important}}
 @media(max-width:390px){.calendar-month-view{gap:3px!important;grid-auto-rows:minmax(78px,auto)!important}.calendar-month-view .calendar-date-cell,.calendar-month-view .calendar-date-cell.blank{min-height:78px!important;padding:3px!important}.calendar-month-view .calendar-date-cell .date-event{font-size:6px!important;padding:2px!important}.calendar-month-view .weekday{font-size:8px!important}}
 
+
+/* Gestão de acréscimos de férias — painel exclusivo RH */
+.rh-holiday-admin{margin-top:20px;padding:22px;border:1px solid #e1e9e2;border-radius:16px;background:linear-gradient(145deg,#fff,#f7faf7);color:#203b2a}
+.rh-holiday-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+.rh-holiday-form .field{min-width:0}
+.rh-holiday-form .field.full{grid-column:1/-1}
+.rh-holiday-form input,.rh-holiday-form select,.rh-holiday-form textarea{width:100%;min-width:0;box-sizing:border-box;padding:11px 12px;border:1px solid #d5e0d8;border-radius:9px;background:#fff;color:#203b2a}
+.rh-holiday-actions{grid-column:1/-1;display:flex;justify-content:flex-end}
+.rh-holiday-actions button{min-height:42px;padding:10px 18px}
+.rh-holiday-result:empty{display:none}
+.rh-holiday-success,.rh-holiday-error{margin-top:14px;padding:12px 14px;border-radius:9px;font-size:13px}
+.rh-holiday-success{background:#e5f4e8;color:#176b35}.rh-holiday-error{background:#fff0ef;color:#a52c25}
+.rh-holiday-history-heading{margin-top:24px;padding-top:18px;border-top:1px solid #e5ece6}
+.rh-holiday-history-item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;border:1px solid #e3ebe5;border-radius:11px;background:#fff;margin-bottom:8px}
+.rh-holiday-history-main{min-width:0}.rh-holiday-history-main strong{display:block;color:#244c30;font-size:14px}.rh-holiday-history-main small{display:block;color:#748078;font-size:11px;margin-top:3px}.rh-holiday-history-main p{margin:7px 0;color:#43564a;font-size:13px;overflow-wrap:anywhere}
+.rh-holiday-days{flex:0 0 auto;padding:8px 11px;border-radius:9px;background:#e4f2e7;color:#176b35;font-size:14px;font-weight:900}
+@media(max-width:760px){.rh-holiday-form{grid-template-columns:1fr 1fr}.rh-holiday-admin{padding:15px}.rh-holiday-history-item{align-items:flex-start}.rh-holiday-days{font-size:12px;padding:7px}}
+@media(max-width:480px){.rh-holiday-form{grid-template-columns:1fr}.rh-holiday-form .field.full,.rh-holiday-actions{grid-column:1}.rh-holiday-actions button{width:100%}}
+
 </style>
 </head>
 <body>
@@ -491,7 +510,21 @@ body::after{z-index:-1!important}
         <div class="section calendar-periods"><div class="sectionhead"><h3>Períodos de férias do ano</h3><small id="calendarPeriodCount">Exemplos</small></div><div id="calendarPeriodList" class="calendar-period-list"></div></div>
         
       </section>
-      <section id="page-rh" class="hidden"><div class="heading"><div><div class="eyebrow">GESTÃO DE RECURSOS HUMANOS</div><h1>Pedidos dos colaboradores</h1><p>Consulte, analise e responda aos pedidos submetidos.</p></div></div><div class="section"><div class="sectionhead"><h3>Pedidos recebidos</h3><small id="rhCount">A carregar...</small></div><div class="field" style="max-width:260px;margin-bottom:16px"><label for="rhFilter">Filtrar por estado</label><select id="rhFilter"><option value="pendente">Pendentes</option><option value="todos">Todos</option><option value="aprovado">Aprovados</option><option value="rejeitado">Rejeitados</option></select></div><div id="rhRequestsList" class="request-list"><div class="empty">A carregar pedidos...</div></div></div></section><section id="page-requests" class="hidden">
+      <section id="page-rh" class="hidden"><div class="heading"><div><div class="eyebrow">GESTÃO DE RECURSOS HUMANOS</div><h1>Pedidos dos colaboradores</h1><p>Consulte, analise e responda aos pedidos submetidos.</p></div></div><div class="section"><div class="sectionhead"><h3>Pedidos recebidos</h3><small id="rhCount">A carregar...</small></div><div class="field" style="max-width:260px;margin-bottom:16px"><label for="rhFilter">Filtrar por estado</label><select id="rhFilter"><option value="pendente">Pendentes</option><option value="todos">Todos</option><option value="aprovado">Aprovados</option><option value="rejeitado">Rejeitados</option></select></div><div id="rhRequestsList" class="request-list"><div class="empty">A carregar pedidos...</div></div></div>
+<section class="section rh-holiday-admin" id="rhHolidayAdmin">
+ <div class="sectionhead"><div><h3>Gestão de saldo de férias</h3><small>Acrescente dias autorizados ao saldo anual de um colaborador.</small></div><span class="balance-icon">✦</span></div>
+ <form id="rhHolidayAddForm" class="rh-holiday-form">
+  <div class="field"><label for="rhHolidayEmployee">Colaborador</label><select id="rhHolidayEmployee" required><option value="">A carregar colaboradores...</option></select></div>
+  <div class="field"><label for="rhHolidayYear">Ano</label><select id="rhHolidayYear" required></select></div>
+  <div class="field"><label for="rhHolidayDays">Dias a acrescentar</label><input id="rhHolidayDays" type="number" min="1" max="365" step="1" placeholder="Ex.: 2" required></div>
+  <div class="field full"><label for="rhHolidayReason">Motivo da autorização</label><textarea id="rhHolidayReason" maxlength="500" rows="3" placeholder="Indique o motivo do acréscimo de dias..." required></textarea></div>
+  <div class="rh-holiday-actions"><button type="submit" class="primary" id="rhHolidayAddButton">Adicionar dias ao saldo</button></div>
+ </form>
+ <div class="rh-holiday-result" id="rhHolidayResult" aria-live="polite"></div>
+ <div class="sectionhead rh-holiday-history-heading"><div><h3>Histórico de acréscimos</h3><small>Registo das alterações autorizadas ao saldo de férias.</small></div><button type="button" class="secondary" id="rhHolidayRefresh">Atualizar</button></div>
+ <div id="rhHolidayHistory" class="request-list"><div class="empty">A carregar histórico...</div></div>
+</section>
+</section><section id="page-requests" class="hidden">
         <div class="heading"><div><div class="eyebrow">ÁREA PESSOAL</div><h1>Os meus pedidos</h1><p>Acompanhe os pedidos enviados aos Recursos Humanos.</p></div></div>
         <div class="section"><div id="requestsList" class="request-list"><div class="empty">A carregar pedidos...</div></div></div>
       </section>
@@ -555,7 +588,7 @@ async function restaurarSessao(){
   }
 }
 
-function showPage(page){if(page==="rh"&&!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Não tem permissões para aceder a esta área.");return;}currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":page==="rh"?"rh":page==="calendar"?"calendar":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=page==="rh"?"Gestão de pedidos RH":labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);if(page==="requests")carregarPedidos();if(page==="home")carregarPedidosRecentes();if(page==="rh")carregarPedidosRH();if(page==="calendar")renderCalendarioFerias();window.scrollTo(0,0)}
+function showPage(page){if(page==="rh"&&!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Não tem permissões para aceder a esta área.");return;}currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":page==="rh"?"rh":page==="calendar"?"calendar":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=page==="rh"?"Gestão de pedidos RH":labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);if(page==="requests")carregarPedidos();if(page==="home")carregarPedidosRecentes();if(page==="rh"){carregarPedidosRH();carregarGestaoFerias();}if(page==="calendar")renderCalendarioFerias();window.scrollTo(0,0)}
 function renderForm(type){
  const d=definitions[type];
  document.getElementById("formTitle").textContent=d.title;
@@ -923,6 +956,71 @@ async function renderCalendarioFerias(){
  }
 }
 document.getElementById("calendarYear")?.addEventListener("change",()=>{selectedCalendarMonth=null;renderCalendarioFerias()});
+
+
+async function carregarGestaoFerias(){
+ const painel=document.getElementById("rhHolidayAdmin");
+ if(!painel||!["rh","superadmin"].includes(currentProfile?.perfil))return;
+ const seletor=document.getElementById("rhHolidayEmployee");
+ const ano=document.getElementById("rhHolidayYear");
+ if(!ano.options.length){
+  const atual=new Date().getFullYear();
+  ano.innerHTML=[atual-1,atual,atual+1,atual+2].map(a=>'<option value="'+a+'" '+(a===atual?'selected':'')+'>'+a+'</option>').join("");
+ }
+ seletor.innerHTML='<option value="">A carregar colaboradores...</option>';
+ try{
+  const {data,error}=await sb.from("rh_colaboradores").select("id,nome,matricula,departamento").eq("ativo",true).order("nome",{ascending:true});
+  if(error)throw error;
+  seletor.innerHTML='<option value="">Selecione um colaborador</option>'+(data||[]).map(c=>'<option value="'+c.id+'">'+escaparHTML(c.nome)+' · '+escaparHTML(c.matricula||"")+' · '+escaparHTML(c.departamento||"")+'</option>').join("");
+  await carregarHistoricoAcrescimosFerias();
+ }catch(err){
+  seletor.innerHTML='<option value="">Não foi possível carregar colaboradores</option>';
+  document.getElementById("rhHolidayHistory").innerHTML='<div class="empty">'+escaparHTML(err.message||"Erro ao carregar.")+'</div>';
+ }
+}
+async function carregarHistoricoAcrescimosFerias(){
+ const alvo=document.getElementById("rhHolidayHistory");
+ if(!alvo||!["rh","superadmin"].includes(currentProfile?.perfil))return;
+ alvo.innerHTML='<div class="empty">A carregar histórico...</div>';
+ try{
+  const {data:registos,error}=await sb.from("rh_ferias_acrescimos").select("id,colaborador_id,ano,dias_adicionados,motivo,autorizado_por,criado_em").order("criado_em",{ascending:false}).limit(100);
+  if(error)throw error;
+  if(!registos?.length){alvo.innerHTML='<div class="empty">Ainda não existem acréscimos de dias registados.</div>';return;}
+  const ids=[...new Set(registos.flatMap(x=>[x.colaborador_id,x.autorizado_por]))];
+  const {data:pessoas,error:errPessoas}=await sb.from("rh_colaboradores").select("id,nome").in("id",ids);
+  if(errPessoas)throw errPessoas;
+  const mapa=new Map((pessoas||[]).map(p=>[p.id,p.nome]));
+  alvo.innerHTML=registos.map(x=>{
+   const data=new Date(x.criado_em);
+   const quando=Number.isNaN(data.getTime())?"":new Intl.DateTimeFormat("pt-PT",{dateStyle:"short",timeStyle:"short"}).format(data);
+   return '<article class="rh-holiday-history-item"><div class="rh-holiday-history-main"><strong>'+escaparHTML(mapa.get(x.colaborador_id)||"Colaborador")+'</strong><small>Ano '+x.ano+' · '+escaparHTML(quando)+'</small><p>'+escaparHTML(x.motivo)+'</p><small>Autorizado por: '+escaparHTML(mapa.get(x.autorizado_por)||"Equipa RH")+'</small></div><span class="rh-holiday-days">+'+x.dias_adicionados+' dias</span></article>';
+  }).join("");
+ }catch(err){alvo.innerHTML='<div class="empty">Não foi possível consultar o histórico: '+escaparHTML(err.message||"erro")+'</div>';}
+}
+document.getElementById("rhHolidayAddForm")?.addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Sem autorização para alterar saldos.");return;}
+ const colaborador=document.getElementById("rhHolidayEmployee").value;
+ const ano=Number(document.getElementById("rhHolidayYear").value);
+ const dias=Number(document.getElementById("rhHolidayDays").value);
+ const motivo=document.getElementById("rhHolidayReason").value.trim();
+ const botao=document.getElementById("rhHolidayAddButton");
+ if(!colaborador||!Number.isInteger(ano)||!Number.isInteger(dias)||dias<1||dias>365||!motivo){toast("Preencha todos os campos corretamente.");return;}
+ botao.disabled=true;botao.textContent="A registar...";
+ try{
+  const {data,error}=await sb.rpc("rh_adicionar_dias_ferias",{p_colaborador_id:colaborador,p_ano:ano,p_dias:dias,p_motivo:motivo});
+  if(error)throw error;
+  const resultado=data?.[0];
+  if(!resultado)throw new Error("A operação não devolveu a confirmação do saldo.");
+  document.getElementById("rhHolidayResult").innerHTML='<div class="rh-holiday-success">Acréscimo registado. Novo saldo atribuído: <strong>'+resultado.saldo_atualizado+' dias</strong>.</div>';
+  document.getElementById("rhHolidayDays").value="";
+  document.getElementById("rhHolidayReason").value="";
+  await carregarHistoricoAcrescimosFerias();
+ }catch(err){
+  document.getElementById("rhHolidayResult").innerHTML='<div class="rh-holiday-error">Não foi possível acrescentar os dias: '+escaparHTML(err.message||"erro desconhecido")+'</div>';
+ }finally{botao.disabled=false;botao.textContent="Adicionar dias ao saldo";}
+});
+document.getElementById("rhHolidayRefresh")?.addEventListener("click",carregarHistoricoAcrescimosFerias);
 
 function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),4500)}
 document.getElementById("today").textContent=new Intl.DateTimeFormat("pt-PT",{dateStyle:"long"}).format(new Date());
