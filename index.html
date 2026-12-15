@@ -397,6 +397,29 @@ body::after{z-index:-1!important}
   .calendar-month-view .calendar-date-cell .date-event{font-size:7px!important;line-height:1.1!important;padding:2px!important}
 }
 
+
+/* Vista mensal do calendário RH — atualização visual isolada */
+.calendar-month-toolbar{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;align-items:center!important;gap:14px!important;margin:0 0 16px!important;padding:14px 16px!important;border:1px solid rgba(255,255,255,.28)!important;border-radius:15px!important;background:rgba(255,255,255,.14)!important;backdrop-filter:blur(10px)}
+.calendar-month-toolbar>button{min-height:40px!important;padding:9px 14px!important;border:1px solid #dce8df!important;border-radius:10px!important;background:#fff!important;color:#205c32!important;font-size:12px!important;font-weight:800!important}
+.calendar-month-heading{text-align:center;display:grid;gap:2px}
+.calendar-month-heading span{font-size:9px;letter-spacing:.16em;font-weight:900;color:#e5eee7}
+.calendar-month-heading strong{font-size:23px!important;line-height:1.2;color:#fff!important}
+.calendar-month-arrows{display:flex;gap:7px}
+.calendar-month-arrows button{width:40px;height:40px;padding:0!important;font-size:25px!important;line-height:1}
+.calendar-month-arrows button:disabled{opacity:.35;cursor:not-allowed}
+.calendar-month-scroll{width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important;padding:0 0 8px!important}
+.calendar-month-view{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;grid-auto-rows:minmax(124px,auto)!important;gap:9px!important;width:100%!important;min-width:0!important;box-sizing:border-box!important}
+.calendar-month-view .weekday{min-width:0!important;min-height:38px!important;display:flex!important;align-items:center!important;justify-content:center!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:9px!important;background:rgba(255,255,255,.18)!important;color:#fff!important;font-size:12px!important;font-weight:900!important;letter-spacing:.02em}
+.calendar-month-view .calendar-date-cell,.calendar-month-view .calendar-date-cell.blank{min-width:0!important;width:100%!important;min-height:124px!important;height:auto!important;aspect-ratio:auto!important;padding:9px!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:5px!important;border:1px solid #e2eae3!important;border-radius:12px!important;background:rgba(255,255,255,.97)!important;color:#203b2a!important;box-shadow:0 3px 12px rgba(8,30,14,.10)!important}
+.calendar-month-view .calendar-date-cell.blank{background:rgba(255,255,255,.10)!important;border:1px dashed rgba(255,255,255,.22)!important;box-shadow:none!important}
+.calendar-month-view .calendar-date-cell .date-number{margin:0 0 2px!important;padding:0 0 6px!important;border-bottom:1px solid #edf1ed!important;color:#245b34!important;font-size:14px!important;font-weight:900!important}
+.calendar-month-view .calendar-date-cell .date-event{display:block!important;width:100%!important;min-width:0!important;flex:0 0 auto!important;margin:0!important;padding:5px 6px!important;border-radius:6px!important;font-size:10px!important;line-height:1.2!important;font-weight:750!important;white-space:nowrap!important;text-overflow:ellipsis!important;overflow:hidden!important;background:#dff1e3!important;color:#176b35!important}
+.calendar-month-view .calendar-date-cell .date-event.pending{background:#fff0cd!important;color:#895b12!important}
+.calendar-month-view .calendar-date-cell .date-event.conflict{background:#f9dfe5!important;color:#a52c55!important}
+.calendar-month-view .calendar-date-cell .date-event.date-event-more{background:#edf1ed!important;color:#53645a!important;text-align:center!important;font-weight:800!important}
+@media(max-width:760px){.calendar-month-toolbar{grid-template-columns:1fr auto!important;gap:9px!important;padding:11px!important}.calendar-month-toolbar>button:first-child{grid-column:1/-1;justify-self:start}.calendar-month-heading{text-align:left}.calendar-month-heading strong{font-size:19px!important}.calendar-month-view{grid-template-columns:repeat(7,minmax(0,1fr))!important;grid-auto-rows:minmax(88px,auto)!important;gap:4px!important}.calendar-month-view .weekday{min-height:30px!important;font-size:9px!important;padding:4px 0!important}.calendar-month-view .calendar-date-cell,.calendar-month-view .calendar-date-cell.blank{min-height:88px!important;padding:5px!important;border-radius:7px!important;gap:3px!important}.calendar-month-view .calendar-date-cell .date-number{font-size:11px!important;padding-bottom:4px!important}.calendar-month-view .calendar-date-cell .date-event{font-size:7px!important;padding:3px 4px!important;line-height:1.1!important}.calendar-month-arrows button{width:34px;height:34px;font-size:21px!important}}
+@media(max-width:390px){.calendar-month-view{gap:3px!important;grid-auto-rows:minmax(78px,auto)!important}.calendar-month-view .calendar-date-cell,.calendar-month-view .calendar-date-cell.blank{min-height:78px!important;padding:3px!important}.calendar-month-view .calendar-date-cell .date-event{font-size:6px!important;padding:2px!important}.calendar-month-view .weekday{font-size:8px!important}}
+
 </style>
 </head>
 <body>
@@ -836,7 +859,7 @@ async function renderCalendarioFerias(){
   const meses=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
   const dias=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
   const montarDias=(mi,detalhado)=>{
-   const primeiro=new Date(ano,mi,1),deslocamento=(primeiro.getDay()+6)%7,total=new Date(ano,mi+1,0).getDate();
+   const primeiro=new Date(ano,mi,1),deslocamento=detalhado?primeiro.getDay():(primeiro.getDay()+6)%7,total=new Date(ano,mi+1,0).getDate();
    let html="";
    for(let vazio=0;vazio<deslocamento;vazio++)html+=detalhado?'<div class="calendar-date-cell blank"></div>':'<span class="calendar-day blank"></span>';
    for(let dia=1;dia<=total;dia++){
@@ -845,7 +868,7 @@ async function renderCalendarioFerias(){
     const conflito=ativos.length>1;
     const classe=conflito?"conflict":ativos.some(e=>e.estado==="pendente")?"pending":ativos.length?"approved":"";
     if(detalhado){
-     const nomes=ativos.map(e=>'<span class="date-event '+(conflito?"conflict":e.estado==="pendente"?"pending":"")+'" title="'+escaparHTML(e.nome+" · "+(e.estado==="aprovado"?"Aprovado":"Pendente"))+'">'+escaparHTML(e.nome)+'</span>').join("");
+     const nomes=ativos.slice(0,3).map(e=>'<span class="date-event '+(conflito?"conflict":e.estado==="pendente"?"pending":"")+'" title="'+escaparHTML(e.nome+" · "+(e.estado==="aprovado"?"Aprovado":"Pendente"))+'">'+escaparHTML(e.nome)+'</span>').join("")+(ativos.length>3?'<span class="date-event date-event-more">+'+(ativos.length-3)+' mais</span>':"");
      html+='<div class="calendar-date-cell"><div class="date-number">'+dia+'</div>'+nomes+'</div>';
     }else html+='<span class="calendar-day '+classe+'" title="'+escaparHTML(ativos.map(e=>e.nome).join(" / "))+'">'+dia+'</span>';
    }
@@ -859,7 +882,8 @@ async function renderCalendarioFerias(){
    }));
   }else{
    const mi=selectedCalendarMonth;
-   calendario.innerHTML='<div class="calendar-month-toolbar"><button type="button" id="calendarBackYear">← Ver os 12 meses</button><strong>'+meses[mi]+' '+ano+'</strong><div><button type="button" id="calendarPrevMonth" '+(mi===0?'disabled':'')+'>‹</button> <button type="button" id="calendarNextMonth" '+(mi===11?'disabled':'')+'>›</button></div></div><div class="calendar-month-scroll"><div class="calendar-month-view">'+dias.map(d=>'<div class="weekday">'+d+'</div>').join("")+montarDias(mi,true)+'</div></div>';
+   const diasMes=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+   calendario.innerHTML='<div class="calendar-month-toolbar"><button type="button" id="calendarBackYear">← Ver os 12 meses</button><div class="calendar-month-heading"><span>PLANEAMENTO MENSAL</span><strong>'+meses[mi]+' '+ano+'</strong></div><div class="calendar-month-arrows"><button type="button" id="calendarPrevMonth" aria-label="Mês anterior" '+(mi===0?'disabled':'')+'>‹</button><button type="button" id="calendarNextMonth" aria-label="Mês seguinte" '+(mi===11?'disabled':'')+'>›</button></div></div><div class="calendar-month-scroll"><div class="calendar-month-view">'+diasMes.map(d=>'<div class="weekday">'+d+'</div>').join("")+montarDias(mi,true)+'</div></div>';
    document.getElementById("calendarBackYear").addEventListener("click",()=>{selectedCalendarMonth=null;renderCalendarioFerias()});
    document.getElementById("calendarPrevMonth").addEventListener("click",()=>{if(selectedCalendarMonth>0){selectedCalendarMonth--;renderCalendarioFerias()}});
    document.getElementById("calendarNextMonth").addEventListener("click",()=>{if(selectedCalendarMonth<11){selectedCalendarMonth++;renderCalendarioFerias()}});
