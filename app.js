@@ -1,0 +1,497 @@
+// Funcionalidades da aplicação RH-Coopsintra.
+const sb = window.sb;
+
+const labels={home:"Início",calendar:"Calendário de férias",absence:"Justificar falta",late:"Justificar atraso",certificate:"Enviar atestado",leave:"Registar afastamento",holiday:"Pedir férias",requests:"Os meus pedidos"};
+const definitions={
+absence:{title:"Justificação de falta",subtitle:"Indique o dia ou período da ausência e o motivo.",fields:[["Data da falta","date","date",true],["Período","select","periodo",true,["Dia completo","Manhã","Tarde","Outro"]],["Motivo","select","motivo",true,["D - Dispensa","N - Nojo","d - Doença","B - Baixa","B.S. - Baixa Seguro","L.P. - Licença Paternidade"]],["Descrição","textarea","descricao",true]]},
+late:{title:"Justificação de atraso",subtitle:"Registe a data, hora e motivo do atraso.",fields:[["Data","date","date",true],["Hora de entrada prevista","time","hora_prevista",true],["Hora de entrada efetiva","time","hora_real",true],["Motivo","textarea","motivo",true]]},
+certificate:{title:"Envio de atestado ou documento",subtitle:"Identifique o documento e anexe o ficheiro.",fields:[["Tipo de documento","select","tipo",true,["Atestado médico","Declaração","Outro documento"]],["Data de início","date","inicio",true],["Data de fim","date","fim",false],["Ficheiro","file","ficheiro",true],["Observações","textarea","observacoes",false]]},
+leave:{title:"Registo de afastamento",subtitle:"Comunique o período de afastamento.",fields:[["Tipo de afastamento","select","tipo",true,["Baixa médica","Licença","Outro"]],["Data de início","date","inicio",true],["Data prevista de fim","date","fim",false],["Observações","textarea","observacoes",false]]},
+holiday:{title:"Pedido de férias",subtitle:"Indique as datas pretendidas. O pedido será analisado pelo RH.",fields:[["Data de início","date","inicio",true],["Data de fim","date","fim",true],["Observações","textarea","observacoes",false]]}
+};
+let currentPage="home";
+let currentProfile=null;
+
+function mostrarAplicacao(perfil){
+  currentProfile = perfil;
+  const equipaRH = ["rh","superadmin"].includes(perfil.perfil);
+  const areaFerias = equipaRH ? "Escritório e Lojas" : (perfil.departamento === "Loja" ? "Lojas" : "Escritório");
+  document.getElementById("calendarTitle").textContent = "Calendário de férias — " + areaFerias;
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  document.getElementById("displayName").textContent = perfil.nome;
+  document.getElementById("helloName").textContent = perfil.nome.split(" ")[0];
+  document.getElementById("avatar").textContent = perfil.nome.trim().charAt(0).toUpperCase();
+  const nomesPerfil = {superadmin:"Superadministrador",rh:"Recursos Humanos",colaborador:"Colaborador"};
+  document.querySelector(".user small").textContent = nomesPerfil[perfil.perfil] || "Área pessoal";
+  document.getElementById("rhNav").classList.toggle("hidden",!equipaRH);
+  document.querySelector(".navlabel").textContent = equipaRH ? "PORTAL COOPSINTRA" : "ÁREA DO COLABORADOR";
+  carregarPedidosRecentes();
+}
+
+async function carregarPerfil(user){
+  const {data: perfil, error} = await sb
+    .from("rh_colaboradores")
+    .select("id, matricula, nome, departamento, perfil, ativo")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+
+  if(error) throw new Error("Não foi possível consultar o perfil. Verifique as políticas de acesso.");
+  if(!perfil || !perfil.ativo) throw new Error("Esta conta não está associada a um colaborador ativo.");
+  mostrarAplicacao(perfil);
+}
+
+async function restaurarSessao(){
+  const {data, error} = await sb.auth.getSession();
+  if(error) return;
+  if(data.session?.user){
+    try { await carregarPerfil(data.session.user); }
+    catch(e){
+      await sb.auth.signOut();
+      toast(e.message);
+    }
+  }
+}
+
+function showPage(page){if(page==="rh"&&!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Não tem permissões para aceder a esta área.");return;}currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":page==="rh"?"rh":page==="calendar"?"calendar":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=page==="rh"?"Gestão de pedidos RH":labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);if(page==="requests")carregarPedidos();if(page==="home")carregarPedidosRecentes();if(page==="rh"){carregarPedidosRH();carregarGestaoFerias();}if(page==="calendar")renderCalendarioFerias();window.scrollTo(0,0)}
+function renderForm(type){
+ const d=definitions[type];
+ document.getElementById("formTitle").textContent=d.title;
+ document.getElementById("formSubtitle").textContent=d.subtitle;
+ document.getElementById("formNotice").textContent=type==="certificate"?"O envio de atestados e documentos será ligado ao armazenamento privado na próxima etapa. Não submeta documentos médicos nesta fase.":type==="holiday"?"O pedido reserva os dias enquanto aguarda decisão do RH. O saldo é calculado em dias úteis.":"O pedido será guardado de forma segura e ficará disponível em «Os meus pedidos» para acompanhar o estado.";
+ const painel=document.getElementById("holidayBalance");
+ painel.classList.toggle("hidden",type!=="holiday");
+ document.getElementById("formFields").innerHTML=d.fields.map(([label,kind,name,required,opts])=>{
+  let input=kind==="select"?'<select name="'+name+'" '+(required?'required':'')+'><option value="">Selecione</option>'+opts.map(o=>'<option>'+o+'</option>').join("")+'</select>':kind==="textarea"?'<textarea name="'+name+'" '+(required?'required':'')+'></textarea>':'<input type="'+kind+'" name="'+name+'" '+(required?'required':'')+'>';
+  return '<div class="field '+(kind==="textarea"||kind==="file"?"full":"")+'"><label>'+label+(required?' *':'')+'</label>'+input+'</div>';
+ }).join("");
+ if(type==="holiday"){
+  const inicio=document.querySelector('#requestForm [name="inicio"]');
+  const atualizar=()=>carregarSaldoFerias(inicio?.value?Number(inicio.value.slice(0,4)):new Date().getFullYear(),"holidayBalance");
+  inicio?.addEventListener("change",atualizar);
+  atualizar();
+ }
+}
+document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
+document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.open)));
+document.querySelectorAll("[data-back]").forEach(b=>b.addEventListener("click",()=>showPage("home")));
+document.getElementById("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const matricula = document.getElementById("username").value.trim();
+  const password = document.getElementById("password").value;
+  const botao = e.currentTarget.querySelector('button[type="submit"]');
+
+  if(!/^\d{1,10}$/.test(matricula)){
+    toast("Introduza o número de colaborador.");
+    return;
+  }
+
+  botao.disabled = true;
+  botao.textContent = "A validar acesso...";
+  try{
+    const emailInterno = matricula + "@rh.coopsintra.pt";
+    const {data, error} = await sb.auth.signInWithPassword({
+      email: emailInterno,
+      password
+    });
+    if(error || !data.user) throw new Error("Matrícula ou palavra-passe incorreta.");
+    await carregarPerfil(data.user);
+    document.getElementById("password").value = "";
+  }catch(err){
+    await sb.auth.signOut();
+    toast(err.message || "Não foi possível iniciar sessão.");
+  }finally{
+    botao.disabled = false;
+    botao.textContent = "Entrar na minha área";
+  }
+});
+
+document.getElementById("logout").addEventListener("click",async()=>{
+  await sb.auth.signOut();
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("login").classList.remove("hidden");
+  document.getElementById("username").value = "";
+  document.getElementById("password").value = "";
+});
+document.getElementById("requestForm").addEventListener("submit",enviarPedido);
+
+document.getElementById("rhFilter").addEventListener("change",carregarPedidosRH);
+async function carregarPedidosRH(){
+ const alvo=document.getElementById("rhRequestsList");
+ if(!alvo||!currentProfile||!["rh","superadmin"].includes(currentProfile.perfil))return;
+ alvo.innerHTML='<div class="empty">A carregar pedidos...</div>';
+ try{
+  let q=sb.from("rh_pedidos").select("id,colaborador_id,tipo,data_ocorrencia,data_inicio,data_fim,hora_inicio,hora_fim,motivo,observacoes,estado,resposta_rh,criado_em").order("criado_em",{ascending:false});
+  const filtro=document.getElementById("rhFilter").value;if(filtro!=="todos")q=q.eq("estado",filtro);
+  const {data:pedidos,error}=await q;if(error)throw error;
+  document.getElementById("rhCount").textContent=(pedidos||[]).length+" pedido(s)";
+  if(!pedidos?.length){alvo.innerHTML='<div class="empty">Não existem pedidos neste filtro.</div>';return;}
+  const ids=[...new Set(pedidos.map(p=>p.colaborador_id))];
+  const {data:colabs,error:errCol}=await sb.from("rh_colaboradores").select("id,nome,matricula").in("id",ids);if(errCol)throw errCol;
+  const mapa=new Map((colabs||[]).map(x=>[x.id,x]));
+  alvo.innerHTML=pedidos.map(p=>{
+   const pessoa=mapa.get(p.colaborador_id)||{nome:"Colaborador",matricula:""};
+   const estado=["pendente","aprovado","rejeitado"].includes(p.estado)?p.estado:"pendente";
+   const editorFerias=p.tipo==="ferias"?'<div class="rh-date-tools"><details class="calendar-menu"><summary aria-label="Mais opções">⋮</summary><div class="calendar-menu-pop"><button type="button" data-open-rh-edit="'+p.id+'">Editar</button><button type="button" class="danger-menu" data-delete-request="'+p.id+'">Eliminar</button></div></details><div class="rh-date-editor hidden" id="rhEditor-'+p.id+'"><label for="inicio-'+p.id+'">Data de início</label><input type="date" id="inicio-'+p.id+'" value="'+escaparHTML(p.data_inicio||"")+'"><label for="fim-'+p.id+'">Data de fim</label><input type="date" id="fim-'+p.id+'" value="'+escaparHTML(p.data_fim||"")+'"><div class="calendar-edit-actions"><button class="secondary" type="button" data-cancel-rh-edit="'+p.id+'">Cancelar</button><button class="primary" type="button" data-save-dates="'+p.id+'">Gravar</button></div></div></div>':"";
+   return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-person">'+escaparHTML(pessoa.nome)+' · Matrícula '+escaparHTML(pessoa.matricula)+'</div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio?" · "+escaparHTML(p.hora_inicio.slice(0,5)):"")+(p.hora_fim?" – "+escaparHTML(p.hora_fim.slice(0,5)):"")+'</div>'+editorFerias+'<div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+'<label for="resposta-'+p.id+'">Resposta / observações para o colaborador</label><textarea class="rh-reply" id="resposta-'+p.id+'" placeholder="Escreva uma resposta (opcional)">'+escaparHTML(p.resposta_rh||"")+'</textarea><div class="rh-actions">'+(estado==="pendente"?'<button class="primary" type="button" data-decide="aprovado" data-id="'+p.id+'">Aprovar</button><button class="secondary" type="button" data-decide="rejeitado" data-id="'+p.id+'">Rejeitar</button>':'<button class="secondary" type="button" data-save="'+p.id+'">Guardar resposta</button>')+'</div></article>';
+  }).join("");
+  alvo.querySelectorAll("[data-decide]").forEach(btn=>btn.addEventListener("click",()=>decidirPedido(btn.dataset.id,btn.dataset.decide)));
+  alvo.querySelectorAll("[data-save]").forEach(btn=>btn.addEventListener("click",()=>guardarResposta(btn.dataset.save)));
+  alvo.querySelectorAll("[data-delete-request]").forEach(btn=>btn.addEventListener("click",()=>eliminarPedidoFerias(btn.dataset.deleteRequest)));
+  alvo.querySelectorAll("[data-open-rh-edit]").forEach(btn=>btn.addEventListener("click",()=>{
+   const id=btn.dataset.openRhEdit;
+   document.getElementById("rhEditor-"+id)?.classList.remove("hidden");
+   btn.closest("details")?.removeAttribute("open");
+  }));
+  alvo.querySelectorAll("[data-cancel-rh-edit]").forEach(btn=>btn.addEventListener("click",()=>{
+   const id=btn.dataset.cancelRhEdit;
+   document.getElementById("rhEditor-"+id)?.classList.add("hidden");
+   carregarPedidosRH();
+  }));
+  alvo.querySelectorAll("[data-save-dates]").forEach(btn=>btn.addEventListener("click",()=>guardarDatasFerias(btn.dataset.saveDates)));
+ }catch(e){alvo.innerHTML='<div class="empty">'+escaparHTML(e.message||"Erro ao carregar pedidos.")+'</div>';}
+}
+async function decidirPedido(id,estado){
+ const botao=document.querySelector('[data-decide][data-id="'+id+'"][data-decide="'+estado+'"]');
+ const resposta=document.getElementById("resposta-"+id)?.value.trim()||null;
+ if(!["aprovado","rejeitado"].includes(estado)){toast("Decisão inválida.");return;}
+ if(estado==="rejeitado"&&!resposta){toast("Escreva uma justificação antes de rejeitar o pedido.");document.getElementById("resposta-"+id)?.focus();return;}
+ if(botao){botao.disabled=true;botao.textContent="A guardar...";}
+ try{
+  const {data:{user},error:userError}=await sb.auth.getUser();
+  if(userError||!user)throw new Error("A sessão expirou. Saia e entre novamente.");
+  const {data,error}=await sb.from("rh_pedidos")
+   .update({estado:estado,resposta_rh:resposta,decidido_por:currentProfile.id,decidido_em:new Date().toISOString()})
+   .eq("id",id).eq("estado","pendente")
+   .select("id,estado").maybeSingle();
+  if(error)throw error;
+  if(!data)throw new Error("O pedido não foi atualizado. Pode já ter sido decidido ou a sua conta não ter permissão para alterar pedidos. Verifique as políticas de acesso (RLS) da tabela rh_pedidos.");
+  toast(estado==="aprovado"?"Pedido aprovado com sucesso.":"Pedido rejeitado com sucesso.");
+  await carregarPedidosRH();
+ }catch(err){
+  toast("Falha ao guardar decisão: "+(err.message||"erro desconhecido"));
+  if(botao){botao.disabled=false;botao.textContent=estado==="aprovado"?"Aprovar":"Rejeitar";}
+ }
+}
+async function eliminarPedidoFerias(id){
+ if(!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Não tem permissões para eliminar pedidos.");return;}
+ if(!confirm("Tem a certeza de que pretende eliminar este pedido de férias? Esta ação não pode ser anulada."))return;
+ try{
+  const {data,error}=await sb.from("rh_pedidos").delete().eq("id",id).eq("tipo","ferias").select("id").maybeSingle();
+  if(error)throw error;
+  if(!data)throw new Error("O pedido não foi eliminado. Confirme as permissões de acesso no Supabase.");
+  toast("Pedido de férias eliminado.");
+  await carregarPedidosRH();
+  if(typeof renderCalendarioFerias==="function")await renderCalendarioFerias();
+ }catch(err){toast("Falha ao eliminar o pedido: "+(err.message||"erro desconhecido"));}
+}
+
+async function guardarDatasFerias(id,origem="rh"){
+ const inicio=document.getElementById((origem==="cal"?"calInicio-":"inicio-")+id)?.value;
+ const fim=document.getElementById((origem==="cal"?"calFim-":"fim-")+id)?.value;
+ const botao=origem==="cal"?document.querySelector('[data-cal-save="'+id+'"]'):document.querySelector('[data-save-dates="'+id+'"]');
+ if(!inicio||!fim){toast("Preencha a data de início e a data de fim.");return;}
+ if(fim<inicio){toast("A data de fim não pode ser anterior à data de início.");return;}
+ if(botao){botao.disabled=true;botao.textContent="A guardar...";}
+ try{
+  const {data,error}=await sb.from("rh_pedidos")
+   .update({data_inicio:inicio,data_fim:fim,decidido_por:currentProfile.id,decidido_em:new Date().toISOString()})
+   .eq("id",id).eq("tipo","ferias")
+   .select("id,data_inicio,data_fim").maybeSingle();
+  if(error)throw error;
+  if(!data)throw new Error("Não foi possível alterar as datas. Verifique as permissões do painel RH.");
+  toast("Datas do pedido de férias atualizadas. O calendário será atualizado.");
+  await carregarPedidosRH();
+  if(typeof renderCalendarioFerias==="function")await renderCalendarioFerias();
+ }catch(err){
+  toast("Falha ao alterar as datas: "+(err.message||"erro desconhecido"));
+  if(botao){botao.disabled=false;botao.textContent="Guardar novas datas";}
+ }
+}
+async function guardarResposta(id){
+ const resposta=document.getElementById("resposta-"+id)?.value.trim()||null;
+ const {data:{user}}=await sb.auth.getUser();
+ const {error}=await sb.from("rh_pedidos").update({resposta_rh:resposta,decidido_por:currentProfile.id,decidido_em:new Date().toISOString()}).eq("id",id);
+ if(error){toast("Não foi possível guardar a resposta: "+error.message);return;}
+ toast("Resposta guardada.");carregarPedidosRH();
+}
+
+
+function escaparHTML(valor){
+  return String(valor ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function dataPT(valor){
+  if(!valor) return "—";
+  const d = new Date(valor+"T00:00:00");
+  return Number.isNaN(d.getTime()) ? valor : new Intl.DateTimeFormat("pt-PT").format(d);
+}
+function nomeTipo(tipo){
+  return ({falta:"Justificação de falta",atraso:"Justificação de atraso",afastamento:"Afastamento",ferias:"Pedido de férias"})[tipo] || tipo;
+}
+function resumoDatas(p){
+  if(p.tipo==="falta" || p.tipo==="atraso") return dataPT(p.data_ocorrencia);
+  if(p.data_inicio && p.data_fim) return dataPT(p.data_inicio)+" a "+dataPT(p.data_fim);
+  return dataPT(p.data_inicio || p.data_fim);
+}
+function cartaoPedido(p){
+  const estado = ["pendente","aprovado","rejeitado"].includes(p.estado) ? p.estado : "pendente";
+  return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio ? " · Hora prevista/início: "+escaparHTML(p.hora_inicio.slice(0,5)) : "")+(p.hora_fim ? " · Hora efetiva/fim: "+escaparHTML(p.hora_fim.slice(0,5)) : "")+'</div><div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+(p.resposta_rh?'<div class="request-answer"><b>Resposta dos RH:</b> '+escaparHTML(p.resposta_rh)+'</div>':"")+'</article>';
+}
+async function obterPedidos(){
+  if(!currentProfile) return [];
+  const {data,error} = await sb.from("rh_pedidos")
+    .select("id,tipo,data_ocorrencia,data_inicio,data_fim,hora_inicio,hora_fim,motivo,observacoes,estado,resposta_rh,criado_em")
+    .eq("colaborador_id",currentProfile.id)
+    .order("criado_em",{ascending:false});
+  if(error) throw new Error("Não foi possível carregar os pedidos. "+error.message);
+  return data || [];
+}
+async function carregarPedidos(){
+  const alvo=document.getElementById("requestsList");
+  if(!alvo) return;
+  alvo.innerHTML='<div class="empty">A carregar pedidos...</div>';
+  try{
+    const pedidos=await obterPedidos();
+    alvo.innerHTML=pedidos.length?pedidos.map(cartaoPedido).join(""):'<div class="empty">Ainda não submeteu pedidos.</div>';
+  }catch(e){alvo.innerHTML='<div class="empty">'+escaparHTML(e.message)+'</div>';}
+}
+async function carregarPedidosRecentes(){
+  const alvo=document.getElementById("recentRequests");
+  if(!alvo || !currentProfile) return;
+  try{
+    const pedidos=(await obterPedidos()).slice(0,3);
+    alvo.innerHTML=pedidos.length?pedidos.map(cartaoPedido).join(""):'<div class="empty">Ainda não existem pedidos para apresentar.</div>';
+  }catch(e){alvo.innerHTML='<div class="empty">'+escaparHTML(e.message)+'</div>';}
+}
+async function enviarPedido(e){
+  e.preventDefault();
+  if(!currentProfile){toast("A sessão expirou. Entre novamente.");return;}
+  if(currentPage==="certificate"){toast("O envio seguro de ficheiros será ativado na próxima etapa. Ainda não envie documentos médicos por este formulário.");return;}
+  const form=e.currentTarget;
+  const dados=new FormData(form);
+  const valor=n=>String(dados.get(n)||"").trim();
+  const tipo=currentPage;
+  const payload={colaborador_id:currentProfile.id,tipo,motivo:"",estado:"pendente"};
+  if(tipo==="absence"){
+    payload.tipo="falta";
+    payload.data_ocorrencia=valor("date");
+    payload.motivo=valor("motivo");
+    payload.observacoes="Período: "+valor("periodo")+"\n"+valor("descricao");
+  }else if(tipo==="late"){
+    payload.tipo="atraso";
+    payload.data_ocorrencia=valor("date");
+    payload.hora_inicio=valor("hora_prevista")||null;
+    payload.hora_fim=valor("hora_real")||null;
+    payload.motivo=valor("motivo");
+  }else if(tipo==="leave"){
+    payload.tipo="afastamento";
+    payload.data_inicio=valor("inicio");
+    payload.data_fim=valor("fim")||null;
+    payload.motivo=valor("tipo");
+    payload.observacoes=valor("observacoes")||null;
+  }else if(tipo==="holiday"){
+    payload.tipo="ferias";
+    payload.data_inicio=valor("inicio");
+    payload.data_fim=valor("fim");
+    payload.motivo="Pedido de férias";
+    payload.observacoes=valor("observacoes")||null;
+  }else{
+    toast("Este tipo de pedido ainda não está disponível.");
+    return;
+  }
+  if((tipo==="holiday"||tipo==="leave")&&payload.data_inicio&&payload.data_fim&&payload.data_fim<payload.data_inicio){
+    toast("A data de fim não pode ser anterior à data de início.");
+    return;
+  }
+  const botao=form.querySelector('button[type="submit"]');
+  botao.disabled=true;botao.textContent="A enviar...";
+  try{
+    const {error}=await sb.from("rh_pedidos").insert(payload);
+    if(error) throw error;
+    toast("Pedido enviado e guardado com sucesso. Estado: Pendente.");
+    form.reset();
+    if(tipo==="holiday") await carregarSaldoFerias(Number(payload.data_inicio.slice(0,4)),"holidayBalance");
+    await carregarPedidosRecentes();
+    showPage("requests");
+  }catch(err){
+    toast("Não foi possível guardar o pedido: "+(err.message||"erro desconhecido"));
+  }finally{
+    botao.disabled=false;botao.textContent="Enviar pedido";
+  }
+}
+
+
+async function carregarSaldoFerias(ano,alvoId){
+ const alvo=document.getElementById(alvoId);
+ if(!alvo||!currentProfile)return;
+ alvo.textContent="A consultar saldo de férias de "+ano+"...";
+ try{
+  const {data,error}=await sb.rpc("rh_saldo_ferias",{p_ano:ano});
+  if(error)throw error;
+  const s=data?.[0];
+  if(!s)throw new Error("Não foi possível obter o saldo.");
+  alvo.innerHTML='<div class="holiday-balance-heading"><span class="balance-icon">✦</span><div><strong>O meu saldo de férias</strong><small>Direito anual · '+ano+'</small></div></div><div class="holiday-balance-body"><div class="balance-remaining"><strong>'+s.dias_disponiveis+'</strong><span>dias restantes</span></div><div class="balance-stats"><div><small>Dias atribuídos</small><strong>'+s.dias_atribuidos+'</strong></div><div><small>Já gozados</small><strong>'+s.dias_gozados+'</strong></div><div><small>Por aprovar</small><strong>'+s.dias_pendentes+'</strong></div></div></div><p class="balance-footnote">Os pedidos pendentes ficam reservados até decisão dos Recursos Humanos.</p>';
+ }catch(err){alvo.textContent="Não foi possível consultar o saldo: "+(err.message||"erro desconhecido");}
+}
+
+function intervaloColide(a,b,c,d){return a<=d&&c<=b;}
+let selectedCalendarMonth=null;
+async function renderCalendarioFerias(){
+ const ano=Number(document.getElementById("calendarYear")?.value||2027);
+ const calendario=document.getElementById("annualCalendar");
+ const lista=document.getElementById("calendarPeriodList");
+ const contador=document.getElementById("calendarPeriodCount");
+ const areaFerias=["rh","superadmin"].includes(currentProfile?.perfil)?"Escritório e Lojas":(currentProfile?.departamento==="Loja"?"Lojas":"Escritório");
+ document.getElementById("calendarTitle").textContent="Calendário de férias — "+areaFerias;
+ document.getElementById("calendarSubtitle").textContent=areaFerias==="Escritório e Lojas"?"Consulta e gestão dos dois calendários.":"A consultar os pedidos de férias da área "+areaFerias+".";
+ document.getElementById("calendarAreaNotice").textContent=areaFerias==="Escritório e Lojas"?"Como RH/Superadmin, pode consultar os períodos do Escritório e de todas as Lojas.":"Este calendário apresenta apenas os pedidos pendentes e aprovados da área "+areaFerias+".";
+ calendario.innerHTML='<div class="empty">A carregar pedidos de férias...</div>';
+ lista.innerHTML='<div class="empty">A carregar períodos...</div>';
+ try{
+  const {data,error}=await sb.rpc("rh_calendario_ferias",{p_ano:ano});
+  if(error)throw error;
+  const eventos=(data||[]).map((e,i)=>({
+   id:e.pedido_id||String(i),nome:e.colaborador||"Colaborador",
+   inicio:String(e.data_inicio).slice(0,10),fim:String(e.data_fim).slice(0,10),estado:e.estado
+  })).filter(e=>e.inicio&&e.fim);
+  const meses=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+  const dias=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
+  const montarDias=(mi,detalhado)=>{
+   const primeiro=new Date(ano,mi,1),deslocamento=detalhado?primeiro.getDay():(primeiro.getDay()+6)%7,total=new Date(ano,mi+1,0).getDate();
+   let html="";
+   for(let vazio=0;vazio<deslocamento;vazio++)html+=detalhado?'<div class="calendar-date-cell blank"></div>':'<span class="calendar-day blank"></span>';
+   for(let dia=1;dia<=total;dia++){
+    const iso=ano+"-"+String(mi+1).padStart(2,"0")+"-"+String(dia).padStart(2,"0");
+    const ativos=eventos.filter(e=>e.inicio<=iso&&e.fim>=iso);
+    const conflito=ativos.length>1;
+    const classe=conflito?"conflict":ativos.some(e=>e.estado==="pendente")?"pending":ativos.length?"approved":"";
+    if(detalhado){
+     const nomes=ativos.slice(0,3).map(e=>'<span class="date-event '+(conflito?"conflict":e.estado==="pendente"?"pending":"")+'" title="'+escaparHTML(e.nome+" · "+(e.estado==="aprovado"?"Aprovado":"Pendente"))+'">'+escaparHTML(e.nome)+'</span>').join("")+(ativos.length>3?'<span class="date-event date-event-more">+'+(ativos.length-3)+' mais</span>':"");
+     html+='<div class="calendar-date-cell"><div class="date-number">'+dia+'</div>'+nomes+'</div>';
+    }else html+='<span class="calendar-day '+classe+'" title="'+escaparHTML(ativos.map(e=>e.nome).join(" / "))+'">'+dia+'</span>';
+   }
+   return html;
+  };
+  if(selectedCalendarMonth===null){
+   calendario.classList.add("annual-calendar");
+   calendario.classList.remove("month-mode");
+   calendario.innerHTML=meses.map((nomeMes,mi)=>'<button type="button" class="month-card" data-calendar-month="'+mi+'"><h3>'+nomeMes+'</h3><div class="month-grid">'+dias.map(d=>'<b>'+d+'</b>').join("")+montarDias(mi,false)+'</div></button>').join("");
+   calendario.querySelectorAll("[data-calendar-month]").forEach(btn=>btn.addEventListener("click",()=>{
+    selectedCalendarMonth=Number(btn.dataset.calendarMonth);
+    renderCalendarioFerias();
+   }));
+  }else{
+   // Vista mensal: remover grelha anual (3/4 colunas) que esmagava as células em pilares
+   calendario.classList.remove("annual-calendar");
+   calendario.classList.add("month-mode");
+   const mi=selectedCalendarMonth;
+   const diasMes=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+   calendario.innerHTML='<div class="calendar-month-toolbar"><button type="button" id="calendarBackYear">← Ver os 12 meses</button><div class="calendar-month-heading"><span>PLANEAMENTO MENSAL</span><strong>'+meses[mi]+' '+ano+'</strong></div><div class="calendar-month-arrows"><button type="button" id="calendarPrevMonth" aria-label="Mês anterior" '+(mi===0?'disabled':'')+'>‹</button><button type="button" id="calendarNextMonth" aria-label="Mês seguinte" '+(mi===11?'disabled':'')+'>›</button></div></div><div class="calendar-month-scroll"><div class="calendar-month-view">'+diasMes.map(d=>'<div class="weekday">'+d+'</div>').join("")+montarDias(mi,true)+'</div></div>';
+   document.getElementById("calendarBackYear").addEventListener("click",()=>{selectedCalendarMonth=null;renderCalendarioFerias()});
+   document.getElementById("calendarPrevMonth").addEventListener("click",()=>{if(selectedCalendarMonth>0){selectedCalendarMonth--;renderCalendarioFerias()}});
+   document.getElementById("calendarNextMonth").addEventListener("click",()=>{if(selectedCalendarMonth<11){selectedCalendarMonth++;renderCalendarioFerias()}});
+  }
+  const formatar=v=>new Intl.DateTimeFormat("pt-PT",{day:"2-digit",month:"short"}).format(new Date(v+"T00:00:00"));
+  const eventosVisiveis=selectedCalendarMonth===null?eventos:eventos.filter(e=>e.inicio<=ano+"-"+String(selectedCalendarMonth+1).padStart(2,"0")+"-"+String(new Date(ano,selectedCalendarMonth+1,0).getDate()).padStart(2,"0")&&e.fim>=ano+"-"+String(selectedCalendarMonth+1).padStart(2,"0")+"-01");
+  const ordenados=[...eventosVisiveis].sort((a,b)=>a.inicio.localeCompare(b.inicio));
+  contador.textContent=ordenados.length+" período(s)"+(selectedCalendarMonth===null?" no ano":" em "+meses[selectedCalendarMonth]);
+  if(!ordenados.length){
+   lista.innerHTML='<div class="empty">Ainda não existem pedidos de férias pendentes ou aprovados para '+(selectedCalendarMonth===null?ano:meses[selectedCalendarMonth]+" de "+ano)+'.</div>';
+   return;
+  }
+  lista.innerHTML=ordenados.map(e=>{
+   const conflito=eventos.some(o=>o.id!==e.id&&intervaloColide(e.inicio,e.fim,o.inicio,o.fim));
+   const estado=conflito?"conflito":e.estado;
+   const textoEstado=conflito?"Sobreposição":e.estado==="aprovado"?"Aprovado":"Pendente";
+   const editorEquipa=["rh","superadmin"].includes(currentProfile?.perfil)?'<div class="calendar-tools"><details class="calendar-menu"><summary aria-label="Mais opções">⋮</summary><div class="calendar-menu-pop"><button type="button" data-open-cal-edit="'+e.id+'">Editar</button><button type="button" class="danger-menu" data-delete-request="'+e.id+'">Eliminar</button></div></details><div class="calendar-edit hidden" id="calEditor-'+e.id+'"><label for="calInicio-'+e.id+'">Data de início</label><input type="date" id="calInicio-'+e.id+'" value="'+escaparHTML(e.inicio)+'"><label for="calFim-'+e.id+'">Data de fim</label><input type="date" id="calFim-'+e.id+'" value="'+escaparHTML(e.fim)+'"><div class="calendar-edit-actions"><button class="secondary" type="button" data-cancel-cal-edit="'+e.id+'">Cancelar</button><button class="primary" type="button" data-cal-save="'+e.id+'">Gravar</button></div></div></div>':"";
+   return '<article class="calendar-period"><div class="period-date"><strong>'+formatar(e.inicio)+' — '+formatar(e.fim)+'</strong><small>'+escaparHTML(e.nome)+'</small></div><span class="status-pill status-'+(estado==="conflito"?"rejeitado":estado)+'">'+textoEstado+'</span>'+editorEquipa+'</article>';
+  }).join("");
+  lista.querySelectorAll("[data-delete-request]").forEach(btn=>btn.addEventListener("click",()=>eliminarPedidoFerias(btn.dataset.deleteRequest)));
+  lista.querySelectorAll("[data-open-cal-edit]").forEach(btn=>btn.addEventListener("click",()=>{
+   const id=btn.dataset.openCalEdit;
+   document.getElementById("calEditor-"+id)?.classList.remove("hidden");
+   btn.closest("details")?.removeAttribute("open");
+  }));
+  lista.querySelectorAll("[data-cancel-cal-edit]").forEach(btn=>btn.addEventListener("click",()=>{
+   const id=btn.dataset.cancelCalEdit;
+   document.getElementById("calEditor-"+id)?.classList.add("hidden");
+   renderCalendarioFerias();
+  }));
+  lista.querySelectorAll("[data-cal-save]").forEach(btn=>btn.addEventListener("click",()=>guardarDatasFerias(btn.dataset.calSave,"cal")));
+ }catch(err){
+  console.error("Calendário de férias:",err);
+  calendario.innerHTML='<div class="empty">Não foi possível carregar o calendário. Confirme se o script de ligação do calendário foi executado no Supabase.</div>';
+  lista.innerHTML='<div class="empty">'+escaparHTML(err.message||"Erro ao consultar os pedidos.")+'</div>';
+  contador.textContent="Indisponível";
+ }
+}
+document.getElementById("calendarYear")?.addEventListener("change",()=>{selectedCalendarMonth=null;renderCalendarioFerias()});
+
+
+async function carregarGestaoFerias(){
+ const painel=document.getElementById("rhHolidayAdmin");
+ if(!painel||!["rh","superadmin"].includes(currentProfile?.perfil))return;
+ const seletor=document.getElementById("rhHolidayEmployee");
+ const ano=document.getElementById("rhHolidayYear");
+ if(!ano.options.length){
+  const atual=new Date().getFullYear();
+  ano.innerHTML=[atual-1,atual,atual+1,atual+2].map(a=>'<option value="'+a+'" '+(a===atual?'selected':'')+'>'+a+'</option>').join("");
+ }
+ seletor.innerHTML='<option value="">A carregar colaboradores...</option>';
+ try{
+  const {data,error}=await sb.from("rh_colaboradores").select("id,nome,matricula,departamento").eq("ativo",true).order("nome",{ascending:true});
+  if(error)throw error;
+  seletor.innerHTML='<option value="">Selecione um colaborador</option>'+(data||[]).map(c=>'<option value="'+c.id+'">'+escaparHTML(c.nome)+' · '+escaparHTML(c.matricula||"")+' · '+escaparHTML(c.departamento||"")+'</option>').join("");
+  await carregarHistoricoAcrescimosFerias();
+ }catch(err){
+  seletor.innerHTML='<option value="">Não foi possível carregar colaboradores</option>';
+  document.getElementById("rhHolidayHistory").innerHTML='<div class="empty">'+escaparHTML(err.message||"Erro ao carregar.")+'</div>';
+ }
+}
+async function carregarHistoricoAcrescimosFerias(){
+ const alvo=document.getElementById("rhHolidayHistory");
+ if(!alvo||!["rh","superadmin"].includes(currentProfile?.perfil))return;
+ alvo.innerHTML='<div class="empty">A carregar histórico...</div>';
+ try{
+  const {data:registos,error}=await sb.from("rh_ferias_acrescimos").select("id,colaborador_id,ano,dias_adicionados,motivo,autorizado_por,criado_em").order("criado_em",{ascending:false}).limit(100);
+  if(error)throw error;
+  if(!registos?.length){alvo.innerHTML='<div class="empty">Ainda não existem acréscimos de dias registados.</div>';return;}
+  const ids=[...new Set(registos.flatMap(x=>[x.colaborador_id,x.autorizado_por]))];
+  const {data:pessoas,error:errPessoas}=await sb.from("rh_colaboradores").select("id,nome").in("id",ids);
+  if(errPessoas)throw errPessoas;
+  const mapa=new Map((pessoas||[]).map(p=>[p.id,p.nome]));
+  alvo.innerHTML=registos.map(x=>{
+   const data=new Date(x.criado_em);
+   const quando=Number.isNaN(data.getTime())?"":new Intl.DateTimeFormat("pt-PT",{dateStyle:"short",timeStyle:"short"}).format(data);
+   return '<article class="rh-holiday-history-item"><div class="rh-holiday-history-main"><strong>'+escaparHTML(mapa.get(x.colaborador_id)||"Colaborador")+'</strong><small>Ano '+x.ano+' · '+escaparHTML(quando)+'</small><p>'+escaparHTML(x.motivo)+'</p><small>Autorizado por: '+escaparHTML(mapa.get(x.autorizado_por)||"Equipa RH")+'</small></div><span class="rh-holiday-days">+'+x.dias_adicionados+' dias</span></article>';
+  }).join("");
+ }catch(err){alvo.innerHTML='<div class="empty">Não foi possível consultar o histórico: '+escaparHTML(err.message||"erro")+'</div>';}
+}
+document.getElementById("rhHolidayAddForm")?.addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Sem autorização para alterar saldos.");return;}
+ const colaborador=document.getElementById("rhHolidayEmployee").value;
+ const ano=Number(document.getElementById("rhHolidayYear").value);
+ const dias=Number(document.getElementById("rhHolidayDays").value);
+ const motivo=document.getElementById("rhHolidayReason").value.trim();
+ const botao=document.getElementById("rhHolidayAddButton");
+ if(!colaborador||!Number.isInteger(ano)||!Number.isInteger(dias)||dias<1||dias>365||!motivo){toast("Preencha todos os campos corretamente.");return;}
+ botao.disabled=true;botao.textContent="A registar...";
+ try{
+  const {data,error}=await sb.rpc("rh_adicionar_dias_ferias",{p_colaborador_id:colaborador,p_ano:ano,p_dias:dias,p_motivo:motivo});
+  if(error)throw error;
+  const resultado=data?.[0];
+  if(!resultado)throw new Error("A operação não devolveu a confirmação do saldo.");
+  document.getElementById("rhHolidayResult").innerHTML='<div class="rh-holiday-success">Acréscimo registado. Novo saldo atribuído: <strong>'+resultado.saldo_atualizado+' dias</strong>.</div>';
+  document.getElementById("rhHolidayDays").value="";
+  document.getElementById("rhHolidayReason").value="";
+  await carregarHistoricoAcrescimosFerias();
+ }catch(err){
+  document.getElementById("rhHolidayResult").innerHTML='<div class="rh-holiday-error">Não foi possível acrescentar os dias: '+escaparHTML(err.message||"erro desconhecido")+'</div>';
+ }finally{botao.disabled=false;botao.textContent="Adicionar dias ao saldo";}
+});
+document.getElementById("rhHolidayRefresh")?.addEventListener("click",carregarHistoricoAcrescimosFerias);
+
+function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),4500)}
+document.getElementById("today").textContent=new Intl.DateTimeFormat("pt-PT",{dateStyle:"long"}).format(new Date());
+restaurarSessao();
