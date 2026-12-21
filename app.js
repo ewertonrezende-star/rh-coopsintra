@@ -298,7 +298,7 @@ async function validarAssinaturaDocumento(file){
   return false;
 }
 function nomeSeguroFicheiro(nome){
-  const limpo=String(nome||"documento").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-zA-Z0-9._-]+/g,"_").replace(/_+/g,"_").replace(/^[_\.]+|[_\.]+$/g,"").slice(0,120);
+  const limpo=String(nome||"documento").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9._-]+/g,"_").replace(/_+/g,"_").replace(/^[_\.]+|[_\.]+$/g,"").slice(0,120);
   return limpo||"documento";
 }
 async function abrirDocumentoPrivado(caminho){
@@ -333,7 +333,7 @@ async function enviarPedido(e){
     payload.tipo="falta";
     payload.data_ocorrencia=valor("date");
     payload.motivo=valor("motivo");
-    payload.observacoes="Período: "+valor("periodo")+"\\n"+valor("descricao");
+    payload.observacoes="Período: "+valor("periodo")+"\n"+valor("descricao");
   }else if(tipo==="late"){
     payload.tipo="atraso";
     payload.data_ocorrencia=valor("date");
