@@ -603,3 +603,9 @@ body::after{z-index:-1!important}
     line-height:1.2!important;
   }
 }
+
+/* Documentos privados do módulo RH */
+.document-list{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0;padding:12px 14px;border:1px solid rgba(255,255,255,.22);border-radius:11px;background:rgba(255,255,255,.08)}
+.document-list>b{width:100%;font-size:12px;color:inherit}
+.document-open{font-size:12px;padding:8px 12px;max-width:100%;overflow-wrap:anywhere}
+.document-open:disabled{opacity:.6;cursor:wait}
