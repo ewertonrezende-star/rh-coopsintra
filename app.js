@@ -58,13 +58,17 @@ function renderForm(type){
  const d=definitions[type];
  document.getElementById("formTitle").textContent=d.title;
  document.getElementById("formSubtitle").textContent=d.subtitle;
- document.getElementById("formNotice").textContent=type==="certificate"?"O envio de atestados e documentos será ligado ao armazenamento privado na próxima etapa. Não submeta documentos médicos nesta fase.":type==="holiday"?"O pedido reserva os dias enquanto aguarda decisão do RH. O saldo é calculado em dias úteis.":"O pedido será guardado de forma segura e ficará disponível em «Os meus pedidos» para acompanhar o estado.";
+ document.getElementById("formNotice").textContent=type==="certificate"?"Os ficheiros são guardados em armazenamento privado. Formatos aceites: PDF, JPG e PNG. Limite: 15 MB.":type==="holiday"?"O pedido reserva os dias enquanto aguarda decisão do RH. O saldo é calculado em dias úteis.":"O pedido será guardado de forma segura e ficará disponível em «Os meus pedidos» para acompanhar o estado.";
  const painel=document.getElementById("holidayBalance");
  painel.classList.toggle("hidden",type!=="holiday");
  document.getElementById("formFields").innerHTML=d.fields.map(([label,kind,name,required,opts])=>{
   let input=kind==="select"?'<select name="'+name+'" '+(required?'required':'')+'><option value="">Selecione</option>'+opts.map(o=>'<option>'+o+'</option>').join("")+'</select>':kind==="textarea"?'<textarea name="'+name+'" '+(required?'required':'')+'></textarea>':'<input type="'+kind+'" name="'+name+'" '+(required?'required':'')+'>';
   return '<div class="field '+(kind==="textarea"||kind==="file"?"full":"")+'"><label>'+label+(required?' *':'')+'</label>'+input+'</div>';
  }).join("");
+ if(type==="certificate"){
+  const ficheiro=document.querySelector('#requestForm [name="ficheiro"]');
+  if(ficheiro) ficheiro.accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
+ }
  if(type==="holiday"){
   const inicio=document.querySelector('#requestForm [name="inicio"]');
   const atualizar=()=>carregarSaldoFerias(inicio?.value?Number(inicio.value.slice(0,4)):new Date().getFullYear(),"holidayBalance");
@@ -129,12 +133,24 @@ async function carregarPedidosRH(){
   const ids=[...new Set(pedidos.map(p=>p.colaborador_id))];
   const {data:colabs,error:errCol}=await sb.from("rh_colaboradores").select("id,nome,matricula").in("id",ids);if(errCol)throw errCol;
   const mapa=new Map((colabs||[]).map(x=>[x.id,x]));
+  const pedidosDocumento=pedidos.filter(p=>p.tipo==="documento").map(p=>p.id);
+  let documentosRH=[];
+  if(pedidosDocumento.length){
+   const {data:docs,error:errDocs}=await sb.from("rh_documentos").select("pedido_id,nome_ficheiro,caminho_storage,tipo_documento").in("pedido_id",pedidosDocumento);
+   if(errDocs)throw errDocs;
+   documentosRH=docs||[];
+  }
+  const docsPorPedido=new Map();
+  documentosRH.forEach(d=>{if(!docsPorPedido.has(d.pedido_id))docsPorPedido.set(d.pedido_id,[]);docsPorPedido.get(d.pedido_id).push(d);});
   alvo.innerHTML=pedidos.map(p=>{
    const pessoa=mapa.get(p.colaborador_id)||{nome:"Colaborador",matricula:""};
+   const docsPedido=docsPorPedido.get(p.id)||[];
+   const documentosHTML=docsPedido.length?'<div class="document-list"><b>Documento anexado</b>'+docsPedido.map(d=>'<button type="button" class="secondary document-open" data-open-document data-path="'+escaparHTML(d.caminho_storage)+'">Abrir '+escaparHTML(d.nome_ficheiro)+'</button>').join("")+'</div>':(p.tipo==="documento"?'<div class="request-meta">Ainda não existe ficheiro associado a este pedido.</div>':"");
    const estado=["pendente","aprovado","rejeitado"].includes(p.estado)?p.estado:"pendente";
    const editorFerias=p.tipo==="ferias"?'<div class="rh-date-tools"><details class="calendar-menu"><summary aria-label="Mais opções">⋮</summary><div class="calendar-menu-pop"><button type="button" data-open-rh-edit="'+p.id+'">Editar</button><button type="button" class="danger-menu" data-delete-request="'+p.id+'">Eliminar</button></div></details><div class="rh-date-editor hidden" id="rhEditor-'+p.id+'"><label for="inicio-'+p.id+'">Data de início</label><input type="date" id="inicio-'+p.id+'" value="'+escaparHTML(p.data_inicio||"")+'"><label for="fim-'+p.id+'">Data de fim</label><input type="date" id="fim-'+p.id+'" value="'+escaparHTML(p.data_fim||"")+'"><div class="calendar-edit-actions"><button class="secondary" type="button" data-cancel-rh-edit="'+p.id+'">Cancelar</button><button class="primary" type="button" data-save-dates="'+p.id+'">Gravar</button></div></div></div>':"";
-   return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-person">'+escaparHTML(pessoa.nome)+' · Matrícula '+escaparHTML(pessoa.matricula)+'</div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio?" · "+escaparHTML(p.hora_inicio.slice(0,5)):"")+(p.hora_fim?" – "+escaparHTML(p.hora_fim.slice(0,5)):"")+'</div>'+editorFerias+'<div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+'<label for="resposta-'+p.id+'">Resposta / observações para o colaborador</label><textarea class="rh-reply" id="resposta-'+p.id+'" placeholder="Escreva uma resposta (opcional)">'+escaparHTML(p.resposta_rh||"")+'</textarea><div class="rh-actions">'+(estado==="pendente"?'<button class="primary" type="button" data-decide="aprovado" data-id="'+p.id+'">Aprovar</button><button class="secondary" type="button" data-decide="rejeitado" data-id="'+p.id+'">Rejeitar</button>':'<button class="secondary" type="button" data-save="'+p.id+'">Guardar resposta</button>')+'</div></article>';
+   return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-person">'+escaparHTML(pessoa.nome)+' · Matrícula '+escaparHTML(pessoa.matricula)+'</div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio?" · "+escaparHTML(p.hora_inicio.slice(0,5)):"")+(p.hora_fim?" – "+escaparHTML(p.hora_fim.slice(0,5)):"")+'</div>'+editorFerias+'<div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+documentosHTML+'<label for="resposta-'+p.id+'">Resposta / observações para o colaborador</label><textarea class="rh-reply" id="resposta-'+p.id+'" placeholder="Escreva uma resposta (opcional)">'+escaparHTML(p.resposta_rh||"")+'</textarea><div class="rh-actions">'+(estado==="pendente"?'<button class="primary" type="button" data-decide="aprovado" data-id="'+p.id+'">Aprovar</button><button class="secondary" type="button" data-decide="rejeitado" data-id="'+p.id+'">Rejeitar</button>':'<button class="secondary" type="button" data-save="'+p.id+'">Guardar resposta</button>')+'</div></article>';
   }).join("");
+  ligarBotoesDocumentos(alvo);
   alvo.querySelectorAll("[data-decide]").forEach(btn=>btn.addEventListener("click",()=>decidirPedido(btn.dataset.id,btn.dataset.decide)));
   alvo.querySelectorAll("[data-save]").forEach(btn=>btn.addEventListener("click",()=>guardarResposta(btn.dataset.save)));
   alvo.querySelectorAll("[data-delete-request]").forEach(btn=>btn.addEventListener("click",()=>eliminarPedidoFerias(btn.dataset.deleteRequest)));
@@ -226,7 +242,7 @@ function dataPT(valor){
   return Number.isNaN(d.getTime()) ? valor : new Intl.DateTimeFormat("pt-PT").format(d);
 }
 function nomeTipo(tipo){
-  return ({falta:"Justificação de falta",atraso:"Justificação de atraso",afastamento:"Afastamento",ferias:"Pedido de férias"})[tipo] || tipo;
+  return ({falta:"Justificação de falta",atraso:"Justificação de atraso",afastamento:"Afastamento",ferias:"Pedido de férias",documento:"Envio de atestado ou documento"})[tipo] || tipo;
 }
 function resumoDatas(p){
   if(p.tipo==="falta" || p.tipo==="atraso") return dataPT(p.data_ocorrencia);
@@ -235,7 +251,7 @@ function resumoDatas(p){
 }
 function cartaoPedido(p){
   const estado = ["pendente","aprovado","rejeitado"].includes(p.estado) ? p.estado : "pendente";
-  return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio ? " · Hora prevista/início: "+escaparHTML(p.hora_inicio.slice(0,5)) : "")+(p.hora_fim ? " · Hora efetiva/fim: "+escaparHTML(p.hora_fim.slice(0,5)) : "")+'</div><div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+(p.resposta_rh?'<div class="request-answer"><b>Resposta dos RH:</b> '+escaparHTML(p.resposta_rh)+'</div>':"")+'</article>';
+  return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio ? " · Hora prevista/início: "+escaparHTML(p.hora_inicio.slice(0,5)) : "")+(p.hora_fim ? " · Hora efetiva/fim: "+escaparHTML(p.hora_fim.slice(0,5)) : "")+'</div><div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+(p.resposta_rh?'<div class="request-answer"><b>Resposta dos RH:</b> '+escaparHTML(p.resposta_rh)+'</div>':"")+(p.documentos?.length?'<div class="document-list"><b>Documento enviado</b>'+p.documentos.map(d=>'<button type="button" class="secondary document-open" data-open-document data-path="'+escaparHTML(d.caminho_storage)+'">Abrir '+escaparHTML(d.nome_ficheiro)+'</button>').join("")+'</div>':"")+'</article>';
 }
 async function obterPedidos(){
   if(!currentProfile) return [];
@@ -244,7 +260,16 @@ async function obterPedidos(){
     .eq("colaborador_id",currentProfile.id)
     .order("criado_em",{ascending:false});
   if(error) throw new Error("Não foi possível carregar os pedidos. "+error.message);
-  return data || [];
+  const pedidos=data||[];
+  const idsDocumentos=pedidos.filter(p=>p.tipo==="documento").map(p=>p.id);
+  if(idsDocumentos.length){
+    const {data:docs,error:errDocs}=await sb.from("rh_documentos").select("pedido_id,nome_ficheiro,caminho_storage,tipo_documento").in("pedido_id",idsDocumentos);
+    if(errDocs)throw new Error("Não foi possível consultar os documentos. "+errDocs.message);
+    const porPedido=new Map();
+    (docs||[]).forEach(d=>{if(!porPedido.has(d.pedido_id))porPedido.set(d.pedido_id,[]);porPedido.get(d.pedido_id).push(d);});
+    pedidos.forEach(p=>{p.documentos=porPedido.get(p.id)||[];});
+  }
+  return pedidos;
 }
 async function carregarPedidos(){
   const alvo=document.getElementById("requestsList");
@@ -253,6 +278,7 @@ async function carregarPedidos(){
   try{
     const pedidos=await obterPedidos();
     alvo.innerHTML=pedidos.length?pedidos.map(cartaoPedido).join(""):'<div class="empty">Ainda não submeteu pedidos.</div>';
+    ligarBotoesDocumentos(alvo);
   }catch(e){alvo.innerHTML='<div class="empty">'+escaparHTML(e.message)+'</div>';}
 }
 async function carregarPedidosRecentes(){
@@ -261,22 +287,53 @@ async function carregarPedidosRecentes(){
   try{
     const pedidos=(await obterPedidos()).slice(0,3);
     alvo.innerHTML=pedidos.length?pedidos.map(cartaoPedido).join(""):'<div class="empty">Ainda não existem pedidos para apresentar.</div>';
+    ligarBotoesDocumentos(alvo);
   }catch(e){alvo.innerHTML='<div class="empty">'+escaparHTML(e.message)+'</div>';}
+}
+async function validarAssinaturaDocumento(file){
+  const bytes=new Uint8Array(await file.slice(0,8).arrayBuffer());
+  if(file.type==="application/pdf")return String.fromCharCode(...bytes.slice(0,5))==="%PDF-";
+  if(file.type==="image/jpeg")return bytes[0]===0xFF&&bytes[1]===0xD8&&bytes[2]===0xFF;
+  if(file.type==="image/png")return bytes.length>=8&&bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4E&&bytes[3]===0x47&&bytes[4]===0x0D&&bytes[5]===0x0A&&bytes[6]===0x1A&&bytes[7]===0x0A;
+  return false;
+}
+function nomeSeguroFicheiro(nome){
+  const limpo=String(nome||"documento").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-zA-Z0-9._-]+/g,"_").replace(/_+/g,"_").replace(/^[_\.]+|[_\.]+$/g,"").slice(0,120);
+  return limpo||"documento";
+}
+async function abrirDocumentoPrivado(caminho){
+  const janela=window.open("about:blank","_blank");
+  try{
+    const {data,error}=await sb.storage.from("rh-documentos").createSignedUrl(caminho,120);
+    if(error)throw error;
+    if(!data?.signedUrl)throw new Error("Não foi possível criar o acesso temporário.");
+    if(janela)janela.location.href=data.signedUrl;
+    else window.location.href=data.signedUrl;
+  }catch(err){
+    if(janela)janela.close();
+    toast("Não foi possível abrir o documento: "+(err.message||"erro desconhecido"));
+  }
+}
+function ligarBotoesDocumentos(alvo){
+  alvo.querySelectorAll("[data-open-document]").forEach(btn=>btn.addEventListener("click",()=>{
+    if(btn.dataset.path)abrirDocumentoPrivado(btn.dataset.path);
+  }));
 }
 async function enviarPedido(e){
   e.preventDefault();
   if(!currentProfile){toast("A sessão expirou. Entre novamente.");return;}
-  if(currentPage==="certificate"){toast("O envio seguro de ficheiros será ativado na próxima etapa. Ainda não envie documentos médicos por este formulário.");return;}
   const form=e.currentTarget;
   const dados=new FormData(form);
   const valor=n=>String(dados.get(n)||"").trim();
   const tipo=currentPage;
   const payload={colaborador_id:currentProfile.id,tipo,motivo:"",estado:"pendente"};
+  let ficheiro=null;
+  let tipoDocumento=null;
   if(tipo==="absence"){
     payload.tipo="falta";
     payload.data_ocorrencia=valor("date");
     payload.motivo=valor("motivo");
-    payload.observacoes="Período: "+valor("periodo")+"\n"+valor("descricao");
+    payload.observacoes="Período: "+valor("periodo")+"\\n"+valor("descricao");
   }else if(tipo==="late"){
     payload.tipo="atraso";
     payload.data_ocorrencia=valor("date");
@@ -295,6 +352,19 @@ async function enviarPedido(e){
     payload.data_fim=valor("fim");
     payload.motivo="Pedido de férias";
     payload.observacoes=valor("observacoes")||null;
+  }else if(tipo==="certificate"){
+    ficheiro=dados.get("ficheiro");
+    if(!(ficheiro instanceof File)||!ficheiro.size){toast("Selecione o ficheiro que pretende enviar.");return;}
+    if(ficheiro.size>15*1024*1024){toast("O ficheiro excede o limite de 15 MB.");return;}
+    if(!["application/pdf","image/jpeg","image/png"].includes(ficheiro.type)||!(await validarAssinaturaDocumento(ficheiro))){toast("Ficheiro inválido. Envie um PDF, JPG ou PNG válido.");return;}
+    const escolha=valor("tipo");
+    tipoDocumento=escolha==="Atestado médico"?"atestado":escolha==="Declaração"?"comprovativo":"outro";
+    payload.tipo="documento";
+    payload.data_inicio=valor("inicio");
+    payload.data_fim=valor("fim")||null;
+    payload.motivo=escolha;
+    payload.observacoes=valor("observacoes")||null;
+    if(payload.data_fim&&payload.data_fim<payload.data_inicio){toast("A data de fim não pode ser anterior à data de início.");return;}
   }else{
     toast("Este tipo de pedido ainda não está disponível.");
     return;
@@ -304,17 +374,37 @@ async function enviarPedido(e){
     return;
   }
   const botao=form.querySelector('button[type="submit"]');
-  botao.disabled=true;botao.textContent="A enviar...";
+  botao.disabled=true;botao.textContent=ficheiro?"A enviar documento...":"A enviar...";
   try{
-    const {error}=await sb.from("rh_pedidos").insert(payload);
-    if(error) throw error;
-    toast("Pedido enviado e guardado com sucesso. Estado: Pendente.");
+    if(ficheiro){
+      const {data:{user},error:userError}=await sb.auth.getUser();
+      if(userError||!user)throw new Error("A sessão expirou. Entre novamente.");
+      const {data:pedido,error:pedidoError}=await sb.from("rh_pedidos").insert(payload).select("id").single();
+      if(pedidoError)throw pedidoError;
+      const nomeFicheiro=nomeSeguroFicheiro(ficheiro.name);
+      const caminho=user.id+"/"+pedido.id+"/"+nomeFicheiro;
+      const {error:uploadError}=await sb.storage.from("rh-documentos").upload(caminho,ficheiro,{cacheControl:"3600",contentType:ficheiro.type,upsert:false});
+      if(uploadError)throw new Error("O pedido foi criado, mas o ficheiro não foi enviado. Contacte os Recursos Humanos e indique que o envio ficou incompleto. "+uploadError.message);
+      const {error:metaError}=await sb.from("rh_documentos").insert({
+        pedido_id:pedido.id,
+        colaborador_id:currentProfile.id,
+        tipo_documento:tipoDocumento,
+        nome_ficheiro:nomeFicheiro,
+        caminho_storage:caminho
+      });
+      if(metaError)throw new Error("O ficheiro foi carregado, mas não foi possível registar os seus dados. Contacte os Recursos Humanos. "+metaError.message);
+      toast("Atestado enviado e guardado em segurança. Estado: Pendente.");
+    }else{
+      const {error}=await sb.from("rh_pedidos").insert(payload);
+      if(error)throw error;
+      toast("Pedido enviado e guardado com sucesso. Estado: Pendente.");
+    }
     form.reset();
     if(tipo==="holiday") await carregarSaldoFerias(Number(payload.data_inicio.slice(0,4)),"holidayBalance");
     await carregarPedidosRecentes();
     showPage("requests");
   }catch(err){
-    toast("Não foi possível guardar o pedido: "+(err.message||"erro desconhecido"));
+    toast("Não foi possível concluir o envio: "+(err.message||"erro desconhecido"));
   }finally{
     botao.disabled=false;botao.textContent="Enviar pedido";
   }
