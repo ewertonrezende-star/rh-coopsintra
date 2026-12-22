@@ -5,8 +5,7 @@ const labels={home:"Início",calendar:"Calendário de férias",absence:"Justific
 const definitions={
 absence:{title:"Justificação de falta",subtitle:"Indique o dia ou período da ausência e o motivo. Se tiver um comprovativo, pode anexá-lo.",fields:[["Data da falta","date","date",true],["Período","select","periodo",true,["Dia completo","Manhã","Tarde","Outro"]],["Motivo","select","motivo",true,["D - Dispensa","N - Nojo","d - Doença","B - Baixa","B.S. - Baixa Seguro","L.P. - Licença Paternidade"]],["Descrição","textarea","descricao",true],["Anexo de justificação (opcional)","file","ficheiro",false]]},
 late:{title:"Justificação de atraso",subtitle:"Registe a data, hora e motivo do atraso.",fields:[["Data","date","date",true],["Hora de entrada prevista","time","hora_prevista",true],["Hora de entrada efetiva","time","hora_real",true],["Motivo","textarea","motivo",true]]},
-certificate:{title:"Envio de atestado ou documento",subtitle:"Identifique o documento e anexe o ficheiro.",fields:[["Tipo de documento","select","tipo",true,["Atestado médico","Declaração","Outro documento"]],["Data de início","date","inicio",true],["Data de fim","date","fim",false],["Ficheiro","file","ficheiro",true],["Observações","textarea","observacoes",false]]},
-leave:{title:"Registo de afastamento",subtitle:"Comunique o período de afastamento.",fields:[["Tipo de afastamento","select","tipo",true,["Baixa médica","Licença","Outro"]],["Data de início","date","inicio",true],["Data prevista de fim","date","fim",false],["Observações","textarea","observacoes",false]]},
+leave:{title:"Registo de afastamento",subtitle:"Comunique o período de afastamento e, se necessário, anexe o comprovativo.",fields:[["Tipo de afastamento","select","tipo",true,["Baixa médica","Licença","Outro"]],["Data de início","date","inicio",true],["Data prevista de fim","date","fim",false],["Observações","textarea","observacoes",false],["Anexo de justificação (opcional)","file","ficheiro",false]]},
 holiday:{title:"Pedido de férias",subtitle:"Indique as datas pretendidas. O pedido será analisado pelo RH.",fields:[["Data de início","date","inicio",true],["Data de fim","date","fim",true],["Observações","textarea","observacoes",false]]}
 };
 let currentPage="home";
@@ -65,7 +64,7 @@ function renderForm(type){
   let input=kind==="select"?'<select name="'+name+'" '+(required?'required':'')+'><option value="">Selecione</option>'+opts.map(o=>'<option>'+o+'</option>').join("")+'</select>':kind==="textarea"?'<textarea name="'+name+'" '+(required?'required':'')+'></textarea>':'<input type="'+kind+'" name="'+name+'" '+(required?'required':'')+'>';
   return '<div class="field '+(kind==="textarea"||kind==="file"?"full":"")+'"><label>'+label+(required?' *':'')+'</label>'+input+'</div>';
  }).join("");
- if(type==="certificate"||type==="absence"){
+ if(type==="absence"||type==="leave"){
   const ficheiro=document.querySelector('#requestForm [name="ficheiro"]');
   if(ficheiro) ficheiro.accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
  }
@@ -133,7 +132,7 @@ async function carregarPedidosRH(){
   const ids=[...new Set(pedidos.map(p=>p.colaborador_id))];
   const {data:colabs,error:errCol}=await sb.from("rh_colaboradores").select("id,nome,matricula").in("id",ids);if(errCol)throw errCol;
   const mapa=new Map((colabs||[]).map(x=>[x.id,x]));
-  const pedidosDocumento=pedidos.filter(p=>p.tipo==="documento"||p.tipo==="falta").map(p=>p.id);
+  const pedidosDocumento=pedidos.filter(p=>["documento","falta","afastamento"].includes(p.tipo)).map(p=>p.id);
   let documentosRH=[];
   if(pedidosDocumento.length){
    const {data:docs,error:errDocs}=await sb.from("rh_documentos").select("pedido_id,nome_ficheiro,caminho_storage,tipo_documento").in("pedido_id",pedidosDocumento);
@@ -261,7 +260,7 @@ async function obterPedidos(){
     .order("criado_em",{ascending:false});
   if(error) throw new Error("Não foi possível carregar os pedidos. "+error.message);
   const pedidos=data||[];
-  const idsDocumentos=pedidos.filter(p=>p.tipo==="documento"||p.tipo==="falta").map(p=>p.id);
+  const idsDocumentos=pedidos.filter(p=>["documento","falta","afastamento"].includes(p.tipo)).map(p=>p.id);
   if(idsDocumentos.length){
     const {data:docs,error:errDocs}=await sb.from("rh_documentos").select("pedido_id,nome_ficheiro,caminho_storage,tipo_documento").in("pedido_id",idsDocumentos);
     if(errDocs)throw new Error("Não foi possível consultar os documentos. "+errDocs.message);
@@ -348,25 +347,14 @@ async function enviarPedido(e){
     payload.data_fim=valor("fim")||null;
     payload.motivo=valor("tipo");
     payload.observacoes=valor("observacoes")||null;
+    ficheiro=dados.get("ficheiro");
+    tipoDocumento="comprovativo";
   }else if(tipo==="holiday"){
     payload.tipo="ferias";
     payload.data_inicio=valor("inicio");
     payload.data_fim=valor("fim");
     payload.motivo="Pedido de férias";
     payload.observacoes=valor("observacoes")||null;
-  }else if(tipo==="certificate"){
-    ficheiro=dados.get("ficheiro");
-    if(!(ficheiro instanceof File)||!ficheiro.size){toast("Selecione o ficheiro que pretende enviar.");return;}
-    if(ficheiro.size>15*1024*1024){toast("O ficheiro excede o limite de 15 MB.");return;}
-    if(!["application/pdf","image/jpeg","image/png"].includes(ficheiro.type)||!(await validarAssinaturaDocumento(ficheiro))){toast("Ficheiro inválido. Envie um PDF, JPG ou PNG válido.");return;}
-    const escolha=valor("tipo");
-    tipoDocumento=escolha==="Atestado médico"?"atestado":escolha==="Declaração"?"comprovativo":"outro";
-    payload.tipo="documento";
-    payload.data_inicio=valor("inicio");
-    payload.data_fim=valor("fim")||null;
-    payload.motivo=escolha;
-    payload.observacoes=valor("observacoes")||null;
-    if(payload.data_fim&&payload.data_fim<payload.data_inicio){toast("A data de fim não pode ser anterior à data de início.");return;}
   }else{
     toast("Este tipo de pedido ainda não está disponível.");
     return;
@@ -401,7 +389,7 @@ async function enviarPedido(e){
         caminho_storage:caminho
       });
       if(metaError)throw new Error("O ficheiro foi carregado, mas não foi possível registar os seus dados. Contacte os Recursos Humanos. "+metaError.message);
-      toast(tipo==="absence"?"Justificação de falta enviada com anexo. Estado: Pendente.":"Atestado enviado e guardado em segurança. Estado: Pendente.");
+      toast(tipo==="absence"?"Justificação de falta enviada com anexo. Estado: Pendente.":"Afastamento enviado com anexo. Estado: Pendente.");
     }else{
       const {error}=await sb.from("rh_pedidos").insert(payload);
       if(error)throw error;
