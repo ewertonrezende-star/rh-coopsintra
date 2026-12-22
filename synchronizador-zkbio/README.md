@@ -23,7 +23,7 @@ O ZKBio é consultado apenas em leitura. O sincronizador não altera nem elimina
 python .\zkbio_sync.py
 ```
 
-O teste autentica, percorre a paginação desde 01/01/2026 e apresenta o número de registos. Não grava no Supabase.
+O teste autentica e consulta automaticamente os últimos 3 meses de calendário, calculados pela data do computador. Não grava no Supabase.
 
 ## Importação inicial
 
@@ -37,7 +37,7 @@ A importação é paginada. O identificador externo do ZKBio é usado para evita
 
 ## Atualizações seguintes
 
-Nas execuções seguintes, o sincronizador volta a consultar os últimos 3 dias, para apanhar marcações que tenham chegado atrasadas, e faz upsert pelo identificador externo.
+Depois da primeira sincronização concluída, o sincronizador usa o último sucesso guardado localmente e reconsulta os últimos 3 dias, para apanhar marcações que tenham chegado atrasadas. Faz upsert pelo identificador externo.
 
 Para automatizar, configurar o Agendador de Tarefas do Windows para executar a cada 5 minutos:
 
