@@ -5,20 +5,21 @@
 
   const toggle = byId("mostrarAtivacao");
   const panel = byId("painelAtivacao");
-  const loginForm = byId("loginForm");
   const voltar = byId("voltarLogin");
   const abrirAtivacao = () => {
-    if (!panel || !loginForm) return;
-    loginForm.classList.add("hidden");
+    if (!panel) return;
     panel.classList.remove("hidden");
     byId("ativarMatricula")?.focus();
   };
-  const voltarLogin = () => {
-    panel?.classList.add("hidden");
-    loginForm?.classList.remove("hidden");
-  };
+  const voltarLogin = () => panel?.classList.add("hidden");
   toggle?.addEventListener("click", abrirAtivacao);
   voltar?.addEventListener("click", voltarLogin);
+  panel?.addEventListener("click", (event) => {
+    if (event.target === panel) voltarLogin();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && panel && !panel.classList.contains("hidden")) voltarLogin();
+  });
 
   byId("ativacaoForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
