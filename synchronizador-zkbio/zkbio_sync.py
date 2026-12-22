@@ -154,6 +154,46 @@ def chunks(items, size):
         yield items[start:start + size]
 
 
+def fetch_colaboradores(supabase_url, service_key):
+    endpoint = (
+        supabase_url.rstrip("/")
+        + "/rest/v1/rh_colaboradores?select=id,matricula&ativo=eq.true"
+    )
+    headers = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+        "Accept": "application/json",
+    }
+    result = http_json(endpoint, headers=headers)
+    if not isinstance(result, list):
+        raise RuntimeError("Resposta inesperada do Supabase ao consultar rh_colaboradores.")
+    mapping = {}
+    for colaborador in result:
+        matricula = str(colaborador.get("matricula", "")).strip()
+        colaborador_id = colaborador.get("id")
+        if matricula and colaborador_id:
+            mapping[matricula.lstrip("0") or "0"] = colaborador_id
+    return mapping
+
+
+def associar_colaboradores(rows, mapping):
+    sem_correspondencia = sorted({
+        row["emp_code"] for row in rows
+        if (row["emp_code"].lstrip("0") or "0") not in mapping
+    })
+    if sem_correspondencia:
+        exemplos = ", ".join(sem_correspondencia[:30])
+        extra = " ..." if len(sem_correspondencia) > 30 else ""
+        raise RuntimeError(
+            "Existem matrículas do ZKBio sem colaborador ativo correspondente em "
+            f"rh_colaboradores: {exemplos}{extra}. Nenhum registo foi enviado ao Supabase."
+        )
+    for row in rows:
+        key = row["emp_code"].lstrip("0") or "0"
+        row["colaborador_id"] = mapping[key]
+    return rows
+
+
 def upsert_supabase(rows, supabase_url, service_key, batch_size):
     endpoint = (
         supabase_url.rstrip("/")
@@ -225,6 +265,11 @@ def main():
         return
 
     if normalized:
+        print("A consultar colaboradores ativos no Supabase...")
+        colaboradores = fetch_colaboradores(supabase_url, service_key)
+        print(f"Colaboradores ativos encontrados: {len(colaboradores)}")
+        normalized = associar_colaboradores(normalized, colaboradores)
+        print("Todas as marcações foram associadas aos respetivos colaboradores.")
         upsert_supabase(normalized, supabase_url, service_key, batch_size)
     else:
         print("Nenhuma marcação nova ou alterada no intervalo.")
