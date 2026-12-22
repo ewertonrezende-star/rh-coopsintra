@@ -14,7 +14,7 @@ let currentProfile=null;
 function mostrarAplicacao(perfil){
   currentProfile = perfil;
   const equipaRH = ["rh","superadmin"].includes(perfil.perfil);
-  const areaFerias = equipaRH ? "Escritório e Lojas" : (perfil.departamento === "Loja" ? "Lojas" : "Escritório");
+  const areaFerias = equipaRH ? "Escritório, Lojas e Armazém" : (perfil.departamento === "Loja" ? "Lojas" : perfil.departamento === "Armazem" ? "Armazém" : "Escritório");
   document.getElementById("calendarTitle").textContent = "Calendário de férias — " + areaFerias;
   document.getElementById("login").classList.add("hidden");
   document.getElementById("app").classList.remove("hidden");
@@ -519,7 +519,7 @@ async function renderCalendarioFerias(){
  const calendario=document.getElementById("annualCalendar");
  const lista=document.getElementById("calendarPeriodList");
  const contador=document.getElementById("calendarPeriodCount");
- const areaFerias=["rh","superadmin"].includes(currentProfile?.perfil)?"Escritório e Lojas":(currentProfile?.departamento==="Loja"?"Lojas":"Escritório");
+ const areaFerias=["rh","superadmin"].includes(currentProfile?.perfil)?"Escritório, Lojas e Armazém":(currentProfile?.departamento==="Loja"?"Lojas":currentProfile?.departamento==="Armazem"?"Armazém":"Escritório");
  document.getElementById("calendarTitle").textContent="Calendário de férias — "+areaFerias;
  document.getElementById("calendarSubtitle").textContent=areaFerias==="Escritório e Lojas"?"Consulta e gestão dos dois calendários.":"A consultar os pedidos de férias da área "+areaFerias+".";
  document.getElementById("calendarAreaNotice").textContent=areaFerias==="Escritório e Lojas"?"Como RH/Superadmin, pode consultar os períodos do Escritório e de todas as Lojas.":"Este calendário apresenta apenas os pedidos pendentes e aprovados da área "+areaFerias+".";
