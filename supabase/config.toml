@@ -1,0 +1,7 @@
+project_id = "pialrijbjtefydapmyll"
+
+[functions.gerar-ativacoes]
+verify_jwt = true
+
+[functions.ativar-conta]
+verify_jwt = false
