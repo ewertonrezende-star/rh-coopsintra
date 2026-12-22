@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
   const resultado = [];
 
   for (const colaborador of colaboradores ?? []) {
-    const codigo = crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase();
+    const codigo = crypto.randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase();
     const codigo_hash = await sha256(codigo);
     const { error: saveError } = await admin
       .from("rh_ativacoes_contas")
