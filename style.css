@@ -694,3 +694,28 @@ body::after{z-index:-1!important}
   .request-edit-panel .field.full{grid-column:1}
   .request-edit-actions button{width:100%}
 }
+
+
+/* Ajuste de Ponto */
+.attendance-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:0 0 16px}
+.attendance-toolbar .field{margin:0;min-width:190px}
+.attendance-list{display:grid;gap:12px;margin-top:16px}
+.attendance-day,.attendance-request{padding:16px;border:1px solid #dfe8e1;border-radius:13px;background:rgba(255,255,255,.92);color:#203b2a}
+.attendance-day-head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:10px}
+.attendance-day-head strong{font-size:14px}.attendance-day-head span,.attendance-punch small,.attendance-request small{font-size:11px;color:#718077}
+.attendance-punches{display:grid;gap:7px}
+.attendance-punch{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-radius:9px;background:#f4f8f4}
+.attendance-punch>div{display:grid;gap:3px}.attendance-punch>div strong{font-size:16px;color:#205b32}
+.attendance-punch button{padding:7px 11px;font-size:11px}
+.attendance-readonly{font-size:11px;color:#77847b}
+.attendance-requests-section{margin-top:22px}
+.attendance-request{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:9px}
+.attendance-request>div{min-width:0;flex:1}.attendance-request p{margin:7px 0;font-size:13px;overflow-wrap:anywhere}
+.attendance-modal-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:rgba(12,30,19,.58)}
+.attendance-modal{width:min(100%,480px);max-height:90vh;overflow:auto;padding:22px;border:1px solid #dce6dd;border-radius:17px;background:#fff;color:#203b2a;box-shadow:0 18px 60px rgba(0,0,0,.25)}
+.attendance-modal h3{margin:0 0 7px}.attendance-modal>p{font-size:13px;color:#68776d;margin:0 0 16px}
+.attendance-modal .field{margin:12px 0}.attendance-modal input,.attendance-modal select,.attendance-modal textarea{width:100%;box-sizing:border-box}
+.attendance-modal-actions,.attendance-rh-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.attendance-rh-actions textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid #d5e0d8;border-radius:8px}
+.attendance-request .status-pill{flex:0 0 auto}
+@media(max-width:600px){.attendance-request{display:block}.attendance-request>.status-pill{display:inline-block;margin-top:10px}.attendance-day-head{align-items:flex-start;flex-direction:column}.attendance-punch{align-items:flex-start;flex-direction:column}.attendance-punch button{width:100%}.attendance-toolbar .field,.attendance-toolbar>button{width:100%}.attendance-modal-actions button{flex:1}}
