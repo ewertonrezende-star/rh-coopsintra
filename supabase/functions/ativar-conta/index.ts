@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
   const codigoNormalizado = String(codigo ?? "").trim().toUpperCase();
   const palavraPasse = String(password ?? "");
 
-  if (!/^\d{1,10}$/.test(matriculaNormalizada) || !/^[A-F0-9]{12}$/.test(codigoNormalizado)) {
+  if (!/^\d{1,10}$/.test(matriculaNormalizada) || !/^[A-F0-9]{16}$/.test(codigoNormalizado)) {
     return json({ error: "Matrícula ou código de ativação inválido." }, 400);
   }
   if (palavraPasse.length < 10) {
