@@ -5,10 +5,20 @@
 
   const toggle = byId("mostrarAtivacao");
   const panel = byId("painelAtivacao");
-  toggle?.addEventListener("click", () => {
-    panel?.classList.toggle("hidden");
-    if (panel && !panel.classList.contains("hidden")) byId("ativarMatricula")?.focus();
-  });
+  const loginForm = byId("loginForm");
+  const voltar = byId("voltarLogin");
+  const abrirAtivacao = () => {
+    if (!panel || !loginForm) return;
+    loginForm.classList.add("hidden");
+    panel.classList.remove("hidden");
+    byId("ativarMatricula")?.focus();
+  };
+  const voltarLogin = () => {
+    panel?.classList.add("hidden");
+    loginForm?.classList.remove("hidden");
+  };
+  toggle?.addEventListener("click", abrirAtivacao);
+  voltar?.addEventListener("click", voltarLogin);
 
   byId("ativacaoForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
