@@ -358,7 +358,7 @@ async function carregarPedidos(){
   alvo.innerHTML='<div class="empty">A carregar pedidos...</div>';
   try{
     const pedidos=await obterPedidos();
-    alvo.innerHTML=pedidos.length?pedidos.map(cartaoPedido).join(""):'<div class="empty">Ainda não submeteu pedidos.</div>';
+    alvo.innerHTML=pedidos.length?pedidos.map(p=>cartaoPedido(p,true)).join(""):'<div class="empty">Ainda não submeteu pedidos.</div>';
     ligarBotoesDocumentos(alvo);
     alvo.querySelectorAll("[data-open-own-edit]").forEach(btn=>btn.addEventListener("click",()=>{
       const form=alvo.querySelector('[data-own-edit-form="'+btn.dataset.openOwnEdit+'"]');
