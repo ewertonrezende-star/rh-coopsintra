@@ -3,6 +3,7 @@
 # Requer apenas Python 3.10+; utiliza a biblioteca standard.
 
 import argparse
+import calendar
 import json
 import os
 import sys
@@ -10,7 +11,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urljoin, urlparse, parse_qs, urlunparse
+from urllib.parse import urlencode, urljoin, urlparse
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
@@ -213,7 +214,15 @@ def upsert_supabase(rows, supabase_url, service_key, batch_size):
     return total
 
 
-def get_start_time(default_start):
+def three_calendar_months_ago(reference):
+    month_index = reference.year * 12 + reference.month - 1 - 3
+    year, month_zero_based = divmod(month_index, 12)
+    month = month_zero_based + 1
+    day = min(reference.day, calendar.monthrange(year, month)[1])
+    return reference.replace(year=year, month=month, day=day, microsecond=0)
+
+
+def get_start_time(initial_start):
     if STATE_FILE.exists():
         try:
             state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
@@ -222,8 +231,8 @@ def get_start_time(default_start):
             start = last.astimezone().replace(tzinfo=None) - timedelta(days=overlap)
             return start.strftime("%Y-%m-%d %H:%M:%S")
         except Exception:
-            print("Aviso: estado anterior inválido; será usada a data inicial configurada.")
-    return default_start
+            print("Aviso: estado anterior inválido; será usada a janela inicial de 3 meses.")
+    return initial_start
 
 
 def main():
@@ -237,14 +246,15 @@ def main():
     password = required("ZK_PASSWORD")
     supabase_url = required("SUPABASE_URL")
     service_key = required("SUPABASE_SERVICE_ROLE_KEY")
-    default_start = os.getenv("SYNC_START_TIME", "2026-01-01 00:00:00")
     page_size = int(os.getenv("ZK_PAGE_SIZE", "100"))
     batch_size = int(os.getenv("SUPABASE_BATCH_SIZE", "500"))
 
     now = datetime.now(timezone.utc)
+    # A janela inicial usa três meses de calendário, no fuso local do computador.
+    initial_start = three_calendar_months_ago(datetime.now()).strftime("%Y-%m-%d %H:%M:%S")
     # Os filtros da API são enviados sem offset; usar a hora local da máquina.
     end_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    start_time = get_start_time(default_start)
+    start_time = get_start_time(initial_start)
     print(f"Intervalo ZKBio: {start_time} até {end_time}")
     print("A autenticar no ZKBio Time...")
     token = zkbio_token(base_url, username, password)
