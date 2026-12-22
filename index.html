@@ -24,7 +24,19 @@
       <div class="field"><label for="password">Palavra-passe</label><input id="password" type="password" autocomplete="current-password" placeholder="A sua palavra-passe" required></div>
       <button class="primary" type="submit">Entrar na minha área</button>
       <div class="loginhelp">Problemas de acesso? Contacte os Recursos Humanos.</div>
+      <button class="secondary" type="button" id="mostrarAtivacao">Primeiro acesso? Ativar conta</button>
     </form>
+    <div id="painelAtivacao" class="activation-panel hidden">
+      <div class="eyebrow">PRIMEIRO ACESSO</div><h2>Ativar a sua conta</h2>
+      <p>Introduza a matrícula e o código individual fornecido pelos Recursos Humanos. Depois escolha a sua palavra-passe.</p>
+      <form id="ativacaoForm">
+        <div class="field"><label for="ativarMatricula">Matrícula</label><input id="ativarMatricula" inputmode="numeric" autocomplete="username" required></div>
+        <div class="field"><label for="ativarCodigo">Código de ativação</label><input id="ativarCodigo" autocomplete="one-time-code" maxlength="12" required></div>
+        <div class="field"><label for="ativarPassword">Nova palavra-passe (mínimo 10 caracteres)</label><input id="ativarPassword" type="password" autocomplete="new-password" minlength="10" required></div>
+        <button class="primary" type="submit" id="ativarContaBtn">Ativar a minha conta</button>
+        <div id="ativacaoResultado" class="loginhelp" role="status" aria-live="polite"></div>
+      </form>
+    </div>
   </section>
 </div>
 <div id="app" class="shell hidden">
@@ -78,7 +90,7 @@
         <div class="section calendar-periods"><div class="sectionhead"><h3>Períodos de férias do ano</h3><small id="calendarPeriodCount">Exemplos</small></div><div id="calendarPeriodList" class="calendar-period-list"></div></div>
         
       </section>
-      <section id="page-rh" class="hidden"><div class="heading"><div><div class="eyebrow">GESTÃO DE RECURSOS HUMANOS</div><h1>Pedidos dos colaboradores</h1><p>Consulte, analise e responda aos pedidos submetidos.</p></div></div><div class="section"><div class="sectionhead"><h3>Pedidos recebidos</h3><small id="rhCount">A carregar...</small></div><div class="field" style="max-width:260px;margin-bottom:16px"><label for="rhFilter">Filtrar por estado</label><select id="rhFilter"><option value="pendente">Pendentes</option><option value="todos">Todos</option><option value="aprovado">Aprovados</option><option value="rejeitado">Rejeitados</option></select></div><div id="rhRequestsList" class="request-list"><div class="empty">A carregar pedidos...</div></div></div>
+      <section id="page-rh" class="hidden"><div class="heading"><div><div class="eyebrow">GESTÃO DE RECURSOS HUMANOS</div><h1>Pedidos dos colaboradores</h1><p>Consulte, analise e responda aos pedidos submetidos.</p></div></div><div class="section"><div class="sectionhead"><div><h3>Acessos dos colaboradores</h3><small>Gerar códigos individuais para o primeiro acesso.</small></div><button type="button" class="primary" id="gerarAtivacoesBtn">Gerar códigos de ativação</button></div><div id="codigosAtivacaoResultado" class="activation-codes-result" aria-live="polite"></div></div><div class="section"><div class="sectionhead"><h3>Pedidos recebidos</h3><small id="rhCount">A carregar...</small></div><div class="field" style="max-width:260px;margin-bottom:16px"><label for="rhFilter">Filtrar por estado</label><select id="rhFilter"><option value="pendente">Pendentes</option><option value="todos">Todos</option><option value="aprovado">Aprovados</option><option value="rejeitado">Rejeitados</option></select></div><div id="rhRequestsList" class="request-list"><div class="empty">A carregar pedidos...</div></div></div>
 <section class="section rh-holiday-admin" id="rhHolidayAdmin">
  <div class="sectionhead"><div><h3>Gestão de saldo de férias</h3><small>Acrescente dias autorizados ao saldo anual de um colaborador.</small></div><span class="balance-icon">✦</span></div>
  <form id="rhHolidayAddForm" class="rh-holiday-form">
@@ -102,4 +114,16 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
 <script src="app.js"></script>
+<script src="ativacao.js"></script>
+<style>
+.activation-panel{margin-top:22px;padding:22px;border:1px solid #dce5df;border-radius:16px;background:#fff}
+.activation-panel h2{margin:8px 0}.activation-panel p{color:#66766d;line-height:1.5}
+.activation-panel form{display:grid;gap:12px}.activation-panel .field{margin:0}
+#mostrarAtivacao{width:100%;margin-top:12px}
+.activation-codes-result{overflow-x:auto;margin-top:14px}
+.activation-codes-table{width:100%;border-collapse:collapse;font-size:13px}
+.activation-codes-table th,.activation-codes-table td{padding:10px;border-bottom:1px solid #e3e9e5;text-align:left;white-space:nowrap}
+.activation-codes-table td:nth-child(4){font-family:monospace;font-weight:700;letter-spacing:1px}
+.activation-codes-result p{color:#8a5a16;font-size:13px}
+</style>
 </body></html>
