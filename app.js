@@ -319,8 +319,10 @@ async function cancelarPedidoProprio(id){
     if(caminhos.length){
       const {error:storageError}=await sb.storage.from("rh-documentos").remove(caminhos);
       if(storageError)throw new Error("Não foi possível remover o anexo: "+storageError.message);
+    }
+    if(docs?.length){
       const {error:metaError}=await sb.from("rh_documentos").delete().eq("pedido_id",id);
-      if(metaError)throw new Error("O anexo foi removido, mas não foi possível limpar o registo: "+metaError.message);
+      if(metaError)throw new Error("Não foi possível limpar o registo do anexo: "+metaError.message);
     }
     const {data,error}=await sb.from("rh_pedidos").delete()
       .eq("id",id).eq("colaborador_id",currentProfile.id).eq("estado","pendente")
