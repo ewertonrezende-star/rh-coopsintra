@@ -8,7 +8,7 @@ create table if not exists public.rh_colaboradores (
   id uuid primary key default gen_random_uuid(),
   matricula text not null unique,
   nome text not null,
-  departamento text not null check (departamento in ('Escritorio','Loja')),
+  departamento text not null check (departamento in ('Escritorio','Loja','Armazem')),
   perfil text not null default 'colaborador'
     check (perfil in ('colaborador','rh','superadmin')),
   auth_user_id uuid unique references auth.users(id) on delete set null,
