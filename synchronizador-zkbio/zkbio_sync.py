@@ -16,7 +16,6 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
 ENV_FILE = ROOT / ".env"
-STATE_FILE = ROOT / "sync_state.json"
 
 
 def load_env():
@@ -105,6 +104,34 @@ def fetch_all_transactions(base_url, token, start_time, end_time, page_size):
         time.sleep(0.05)
 
     return rows, expected_count
+
+
+def parse_local_datetime(value):
+    if not value:
+        raise RuntimeError("A API devolveu uma marcação sem punch_time.")
+    parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone().replace(tzinfo=None)
+    return parsed
+
+
+def filter_transactions_to_window(rows, start_time, end_time):
+    start = datetime.strptime(start_time, "%Y-%m-%d %H:%M:%S")
+    end = datetime.strptime(end_time, "%Y-%m-%d %H:%M:%S")
+    kept = []
+    dates = []
+    for row in rows:
+        punch = parse_local_datetime(row.get("punch_time"))
+        dates.append(punch)
+        if start <= punch <= end:
+            kept.append(row)
+    if dates:
+        print(
+            "Datas recebidas da API: "
+            f"{min(dates):%Y-%m-%d %H:%M:%S} até {max(dates):%Y-%m-%d %H:%M:%S}"
+        )
+    print(f"Registos dentro dos últimos 3 meses: {len(kept)}; fora do intervalo excluídos: {len(rows) - len(kept)}")
+    return kept
 
 
 def to_supabase_timestamp(value):
@@ -222,19 +249,6 @@ def three_calendar_months_ago(reference):
     return reference.replace(year=year, month=month, day=day, microsecond=0)
 
 
-def get_start_time(initial_start):
-    if STATE_FILE.exists():
-        try:
-            state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-            last = datetime.fromisoformat(state["last_success_utc"])
-            overlap = int(os.getenv("SYNC_OVERLAP_DAYS", "3"))
-            start = last.astimezone().replace(tzinfo=None) - timedelta(days=overlap)
-            return start.strftime("%Y-%m-%d %H:%M:%S")
-        except Exception:
-            print("Aviso: estado anterior inválido; será usada a janela inicial de 3 meses.")
-    return initial_start
-
-
 def main():
     parser = argparse.ArgumentParser(description="Sincroniza marcações ZKBio Time para Supabase.")
     parser.add_argument("--apply", action="store_true", help="Grava efetivamente os registos no Supabase. Sem esta opção, executa apenas diagnóstico.")
@@ -249,18 +263,20 @@ def main():
     page_size = int(os.getenv("ZK_PAGE_SIZE", "100"))
     batch_size = int(os.getenv("SUPABASE_BATCH_SIZE", "500"))
 
-    now = datetime.now(timezone.utc)
-    # A janela inicial usa três meses de calendário, no fuso local do computador.
-    initial_start = three_calendar_months_ago(datetime.now()).strftime("%Y-%m-%d %H:%M:%S")
-    # Os filtros da API são enviados sem offset; usar a hora local da máquina.
-    end_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    start_time = get_start_time(initial_start)
+    # A cada execução, limitar obrigatoriamente a consulta aos últimos 3 meses.
+    # Não depende de sync_state.json nem de qualquer estado anterior.
+    end = datetime.now()
+    start = three_calendar_months_ago(end)
+    start_time = start.strftime("%Y-%m-%d %H:%M:%S")
+    end_time = end.strftime("%Y-%m-%d %H:%M:%S")
+    print("Janela fixa: últimos 3 meses (estado anterior ignorado).")
     print(f"Intervalo ZKBio: {start_time} até {end_time}")
     print("A autenticar no ZKBio Time...")
     token = zkbio_token(base_url, username, password)
     print("Autenticação concluída.")
 
     rows, expected_count = fetch_all_transactions(base_url, token, start_time, end_time, page_size)
+    rows = filter_transactions_to_window(rows, start_time, end_time)
     normalized = [normalize(row) for row in rows]
 
     # Remove duplicados dentro da própria resposta, mantendo o registo mais recente.
@@ -269,7 +285,7 @@ def main():
         unique[(item["origem"], item["registo_externo_id"])] = item
     normalized = list(unique.values())
 
-    print(f"Total indicado pela API: {expected_count}; recebidos: {len(rows)}; únicos: {len(normalized)}")
+    print(f"Total indicado pela API: {expected_count}; recebidos da API: {len(rows)} após filtro; únicos: {len(normalized)}")
     if not args.apply:
         print("MODO DE TESTE: nenhum dado foi escrito no Supabase. Execute novamente com --apply para gravar.")
         return
@@ -282,12 +298,8 @@ def main():
         print("Todas as marcações foram associadas aos respetivos colaboradores.")
         upsert_supabase(normalized, supabase_url, service_key, batch_size)
     else:
-        print("Nenhuma marcação nova ou alterada no intervalo.")
+        print("Nenhuma marcação encontrada nos últimos 3 meses.")
 
-    STATE_FILE.write_text(
-        json.dumps({"last_success_utc": now.isoformat()}, indent=2),
-        encoding="utf-8",
-    )
     print("Sincronização concluída com sucesso.")
 
 
