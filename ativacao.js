@@ -26,7 +26,7 @@
         }
       });
       if (error) throw error;
-      if (!data?.success) throw new Error(data?.error || "Não foi possível ativar a conta.");
+      if (!data?.sucesso) throw new Error(data?.erro || "Não foi possível ativar a conta.");
       result.textContent = "Conta ativada. Já pode entrar com a sua matrícula e a nova palavra-passe.";
       byId("ativacaoForm").reset();
     } catch (error) {
@@ -46,8 +46,8 @@
     try {
       const { data, error } = await sb.functions.invoke("gerar-ativacoes", { body: {} });
       if (error) throw error;
-      if (!data || !Array.isArray(data.ativacoes)) throw new Error(data?.error || "Resposta inválida.");
-      if (!data.ativacoes.length) {
+      if (!data || !Array.isArray(data.codigos)) throw new Error(data?.erro || data?.error || "Resposta inválida.");
+      if (!data.codigos.length) {
         output.textContent = "Não existem colaboradores ativos sem conta. Todos já têm acesso associado.";
         return;
       }
@@ -59,7 +59,7 @@
       });
       const thead = document.createElement("thead"); thead.appendChild(head); table.appendChild(thead);
       const tbody = document.createElement("tbody");
-      data.ativacoes.forEach((item) => {
+      data.codigos.forEach((item) => {
         const tr = document.createElement("tr");
         [item.matricula, item.nome, item.perfil, item.codigo, new Date(item.expira_em).toLocaleString("pt-PT")].forEach((value) => {
           const td = document.createElement("td"); td.textContent = String(value ?? ""); tr.appendChild(td);
