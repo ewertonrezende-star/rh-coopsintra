@@ -614,3 +614,83 @@ body::after{z-index:-1!important}
 .brandmark{width:58px;height:62px;flex:0 0 58px;border-radius:12px;background:rgba(255,255,255,.92);display:grid;place-items:center;padding:3px;overflow:hidden}
 .brandmark img{display:block;width:100%;height:100%;object-fit:contain}
 .mobilebrand .brandmark{width:52px;height:56px;flex-basis:52px}
+
+
+/* Botões de cancelar: garantir contraste e texto visível */
+.actions button.secondary,
+.request-owner-actions button.secondary,
+.request-edit-actions button.secondary{
+  background:#ffffff!important;
+  color:#1f6b33!important;
+  border:1px solid #b9d1c0!important;
+  opacity:1!important;
+  visibility:visible!important;
+  -webkit-text-fill-color:#1f6b33!important;
+}
+.actions button.secondary:hover,
+.request-owner-actions button.secondary:hover,
+.request-edit-actions button.secondary:hover{
+  background:#edf5ef!important;
+  color:#174f2a!important;
+}
+.request-owner-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:9px;
+  margin-top:10px;
+}
+.request-owner-actions button,
+.request-edit-actions button{
+  min-height:40px;
+  padding:9px 15px;
+  font-size:13px;
+  font-weight:800;
+}
+.request-owner-actions .request-cancel-button{
+  border:1px solid #d9a09b!important;
+  border-radius:9px;
+  background:#fff!important;
+  color:#a52c25!important;
+  -webkit-text-fill-color:#a52c25!important;
+}
+.request-owner-actions .request-cancel-button:hover{
+  background:#fff0ee!important;
+}
+.request-edit-panel{
+  margin-top:12px;
+  padding:14px;
+  border:1px solid #d5e0d8;
+  border-radius:12px;
+  background:rgba(248,251,248,.97);
+  color:#203b2a;
+}
+.request-edit-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+.request-edit-panel .field label{color:#354b3c}
+.request-edit-panel .field input,
+.request-edit-panel .field select,
+.request-edit-panel .field textarea{
+  color:#203b2a;
+  background:#fff;
+  border:1px solid #cbd8ce;
+}
+.request-edit-panel .field.full{grid-column:1/-1}
+.request-edit-actions{
+  display:flex;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  gap:9px;
+  margin-top:14px;
+}
+.request-edit-actions .primary{
+  background:#176b3a!important;
+  color:#fff!important;
+}
+@media(max-width:600px){
+  .request-edit-grid{grid-template-columns:1fr}
+  .request-edit-panel .field.full{grid-column:1}
+  .request-edit-actions button{width:100%}
+}
