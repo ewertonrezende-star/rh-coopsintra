@@ -1,7 +1,7 @@
 // Funcionalidades da aplicação RH-Coopsintra.
 const sb = window.sb;
 
-const labels={home:"Início",calendar:"Calendário de férias",absence:"Justificar falta",late:"Justificar atraso",certificate:"Enviar atestado",leave:"Registar afastamento",holiday:"Pedir férias",requests:"Os meus pedidos"};
+const labels={home:"Início",attendance:"Ajuste de Ponto",calendar:"Calendário de férias",absence:"Justificar falta",late:"Justificar atraso",certificate:"Enviar atestado",leave:"Registar afastamento",holiday:"Pedir férias",requests:"Os meus pedidos"};
 const definitions={
 absence:{title:"Justificação de falta",subtitle:"Indique o dia ou período da ausência e o motivo. Se tiver um comprovativo, pode anexá-lo.",fields:[["Data da falta","date","date",true],["Período","select","periodo",true,["Dia completo","Manhã","Tarde","Outro"]],["Motivo","select","motivo",true,["D - Dispensa","N - Nojo","d - Doença","B - Baixa","B.S. - Baixa Seguro","L.P. - Licença Paternidade"]],["Descrição","textarea","descricao",true],["Anexo de justificação (opcional)","file","ficheiro",false]]},
 late:{title:"Justificação de atraso",subtitle:"Registe a data, hora e motivo do atraso.",fields:[["Data","date","date",true],["Hora de entrada prevista","time","hora_prevista",true],["Hora de entrada efetiva","time","hora_real",true],["Motivo","textarea","motivo",true]]},
@@ -52,7 +52,7 @@ async function restaurarSessao(){
   }
 }
 
-function showPage(page){if(page==="rh"&&!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Não tem permissões para aceder a esta área.");return;}currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":page==="rh"?"rh":page==="calendar"?"calendar":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=page==="rh"?"Gestão de pedidos RH":labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);if(page==="requests")carregarPedidos();if(page==="home")carregarPedidosRecentes();if(page==="rh"){carregarPedidosRH();carregarGestaoFerias();}if(page==="calendar")renderCalendarioFerias();window.scrollTo(0,0)}
+function showPage(page){if(page==="rh"&&!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Não tem permissões para aceder a esta área.");return;}currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":page==="rh"?"rh":page==="calendar"?"calendar":page==="attendance"?"attendance":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=page==="rh"?"Gestão de pedidos RH":labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);if(page==="attendance")carregarAjustePonto();if(page==="requests")carregarPedidos();if(page==="home")carregarPedidosRecentes();if(page==="rh"){carregarPedidosRH();carregarGestaoFerias();}if(page==="calendar")renderCalendarioFerias();window.scrollTo(0,0)}
 function renderForm(type){
  const d=definitions[type];
  document.getElementById("formTitle").textContent=d.title;
@@ -669,6 +669,120 @@ document.getElementById("rhHolidayAddForm")?.addEventListener("submit",async e=>
  }finally{botao.disabled=false;botao.textContent="Adicionar dias ao saldo";}
 });
 document.getElementById("rhHolidayRefresh")?.addEventListener("click",carregarHistoricoAcrescimosFerias);
+
+
+/* =====================================================
+   AJUSTE DE PONTO — consulta ZKBio e pedidos RH
+   ===================================================== */
+function dataLocalISO(d=new Date()){
+ const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");
+ return y+"-"+m+"-"+day;
+}
+function mesAtualISO(){return dataLocalISO().slice(0,7);}
+function horaPonto(v){
+ if(!v)return "—";
+ const d=new Date(v);
+ return Number.isNaN(d.getTime())?"—":new Intl.DateTimeFormat("pt-PT",{hour:"2-digit",minute:"2-digit"}).format(d);
+}
+function dataPonto(v){
+ if(!v)return "—";
+ const d=new Date(v+"T00:00:00");
+ return Number.isNaN(d.getTime())?v:new Intl.DateTimeFormat("pt-PT",{dateStyle:"full"}).format(d);
+}
+function estadoPonto(e){
+ return e==="aprovado"?"Aprovado":e==="rejeitado"?"Rejeitado":"Pendente";
+}
+async function carregarAjustePonto(){
+ const mes=document.getElementById("attendanceMonth");
+ if(!mes)return;
+ if(!mes.value)mes.value=mesAtualISO();
+ const equipa=["rh","superadmin"].includes(currentProfile?.perfil);
+ document.getElementById("attendanceRhPanel")?.classList.toggle("hidden",!equipa);
+ await Promise.all([carregarMarcacoesPonto(),carregarPedidosPontoProprios(),equipa?carregarPedidosPontoRH():Promise.resolve()]);
+}
+async function carregarMarcacoesPonto(){
+ const alvo=document.getElementById("attendanceList");
+ if(!alvo||!currentProfile)return;
+ const mes=document.getElementById("attendanceMonth").value||mesAtualISO();
+ const inicio=mes+"-01";
+ const [ano,numero]=mes.split("-").map(Number);
+ const fim=dataLocalISO(new Date(ano,numero,0));
+ alvo.innerHTML='<div class="empty">A carregar marcações...</div>';
+ try{
+  let q=sb.from("rh_ponto_marcacoes").select("id,emp_code,punch_time,punch_state,verify_type,terminal").gte("punch_time",inicio+"T00:00:00").lte("punch_time",fim+"T23:59:59").order("punch_time",{ascending:true});
+  if(!["rh","superadmin"].includes(currentProfile.perfil))q=q.eq("emp_code",String(currentProfile.matricula));
+  const {data,error}=await q;
+  if(error)throw error;
+  const registos=data||[];
+  if(!registos.length){alvo.innerHTML='<div class="empty">Não existem marcações importadas para este mês. Se os dados ainda não foram sincronizados, serão apresentados após a ligação ao ZKBio.</div>';return;}
+  const atual=mes===mesAtualISO();
+  const porDia=new Map();
+  registos.forEach(r=>{const dia=String(r.punch_time).slice(0,10);if(!porDia.has(dia))porDia.set(dia,[]);porDia.get(dia).push(r)});
+  alvo.innerHTML=[...porDia.entries()].map(([dia,lista])=>'<article class="attendance-day"><div class="attendance-day-head"><strong>'+dataPonto(dia)+'</strong><span>'+lista.length+' marcação(ões)</span></div><div class="attendance-punches">'+lista.map(r=>'<div class="attendance-punch"><div><strong>'+horaPonto(r.punch_time)+'</strong><small>'+escaparHTML(r.punch_state||"Marcação")+(r.terminal?' · '+escaparHTML(r.terminal):"")+'</small></div>'+(atual?'<button type="button" class="secondary" data-attendance-request="'+r.id+'" data-date="'+dia+'" data-time="'+horaPonto(r.punch_time)+'">Solicitar ajuste</button>':'<span class="attendance-readonly">Consulta</span>')+'</div>').join("")+'</div></article>').join("");
+  alvo.querySelectorAll("[data-attendance-request]").forEach(b=>b.addEventListener("click",()=>abrirPedidoAjustePonto(b.dataset.attendanceRequest,b.dataset.date,b.dataset.time)));
+ }catch(err){alvo.innerHTML='<div class="empty">Não foi possível carregar as marcações: '+escaparHTML(err.message||"erro")+'</div>';}
+}
+async function abrirPedidoAjustePonto(marcacaoId,data,hora){
+ const modal=document.createElement("div");
+ modal.className="attendance-modal-backdrop";
+ modal.innerHTML='<form class="attendance-modal"><h3>Solicitar ajuste de ponto</h3><p>'+dataPonto(data)+' · Marcação original: '+escaparHTML(hora)+'</p><input type="hidden" name="marcacao_id" value="'+escaparHTML(marcacaoId)+'"><input type="hidden" name="data_marcacao" value="'+escaparHTML(data)+'"><input type="hidden" name="hora_original" value="'+escaparHTML(hora)+'"><div class="field"><label>Tipo de ajuste</label><select name="tipo_ajuste" required><option value="entrada">Entrada</option><option value="saida">Saída</option><option value="pausa">Pausa</option><option value="marcacao_em_falta">Marcação em falta</option><option value="outro">Outro</option></select></div><div class="field"><label>Hora correta pretendida (se aplicável)</label><input type="time" name="hora_solicitada"></div><div class="field"><label>Justificação</label><textarea name="motivo" rows="3" maxlength="1000" required></textarea></div><div class="attendance-modal-actions"><button type="button" class="secondary" data-modal-close>Cancelar</button><button type="submit" class="primary">Enviar pedido</button></div></form>';
+ document.body.appendChild(modal);
+ modal.querySelector("[data-modal-close]").addEventListener("click",()=>modal.remove());
+ modal.addEventListener("click",e=>{if(e.target===modal)modal.remove()});
+ modal.querySelector("form").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const f=e.currentTarget,d=new FormData(f),btn=f.querySelector('[type="submit"]');
+  const tipo=d.get("tipo_ajuste"),horaSolicitada=d.get("hora_solicitada")||null;
+  if(tipo!=="marcacao_em_falta"&&tipo!=="outro"&&!horaSolicitada){toast("Indique a hora correta pretendida.");return;}
+  btn.disabled=true;
+  try{
+   const {error}=await sb.from("rh_ponto_pedidos").insert({colaborador_id:currentProfile.id,marcacao_id:d.get("marcacao_id"),data_marcacao:d.get("data_marcacao"),tipo_ajuste:tipo,hora_original:d.get("hora_original")==="—"?null:d.get("hora_original"),hora_solicitada:horaSolicitada,motivo:String(d.get("motivo")).trim()});
+   if(error)throw error;
+   modal.remove();toast("Pedido de ajuste enviado aos Recursos Humanos.");await carregarPedidosPontoProprios();
+  }catch(err){toast("Não foi possível enviar: "+(err.message||"erro"));btn.disabled=false;}
+ });
+}
+async function carregarPedidosPontoProprios(){
+ const alvo=document.getElementById("attendanceOwnRequests");
+ if(!alvo||!currentProfile)return;
+ try{
+  const {data,error}=await sb.from("rh_ponto_pedidos").select("id,data_marcacao,tipo_ajuste,hora_original,hora_solicitada,motivo,estado,resposta_rh,criado_em").eq("colaborador_id",currentProfile.id).order("criado_em",{ascending:false}).limit(100);
+  if(error)throw error;
+  alvo.innerHTML=!data?.length?'<div class="empty">Ainda não existem pedidos de ajuste.</div>':data.map(p=>'<article class="attendance-request"><div><strong>'+dataPonto(p.data_marcacao)+' · '+escaparHTML(p.tipo_ajuste)+'</strong><p>'+escaparHTML(p.motivo)+'</p><small>Original: '+escaparHTML(p.hora_original||"—")+' · Solicitada: '+escaparHTML(p.hora_solicitada||"—")+'</small>'+(p.resposta_rh?'<p>Resposta RH: '+escaparHTML(p.resposta_rh)+'</p>':"")+'</div><span class="status-pill status-'+p.estado+'">'+estadoPonto(p.estado)+'</span></article>').join("");
+ }catch(err){alvo.innerHTML='<div class="empty">Erro ao consultar pedidos: '+escaparHTML(err.message||"erro")+'</div>';}
+}
+async function carregarPedidosPontoRH(){
+ const alvo=document.getElementById("attendanceRhRequests");
+ if(!alvo||!["rh","superadmin"].includes(currentProfile?.perfil))return;
+ try{
+  const {data,error}=await sb.from("rh_ponto_pedidos").select("id,colaborador_id,data_marcacao,tipo_ajuste,hora_original,hora_solicitada,motivo,estado,criado_em").order("criado_em",{ascending:false}).limit(200);
+  if(error)throw error;
+  if(!data?.length){alvo.innerHTML='<div class="empty">Não existem pedidos de ajuste.</div>';return;}
+  const ids=[...new Set(data.map(p=>p.colaborador_id))];
+  const {data:pessoas,error:errP}=await sb.from("rh_colaboradores").select("id,nome,matricula").in("id",ids);
+  if(errP)throw errP;
+  const mapa=new Map((pessoas||[]).map(c=>[c.id,c]));
+  alvo.innerHTML=data.map(p=>{
+   const pessoa=mapa.get(p.colaborador_id)||{};
+   const acoes=p.estado==="pendente"?'<div class="attendance-rh-actions"><textarea rows="2" maxlength="1000" placeholder="Resposta (opcional)" data-rh-response="'+p.id+'"></textarea><button type="button" class="primary" data-rh-decision="aprovado" data-id="'+p.id+'">Aprovar</button><button type="button" class="secondary" data-rh-decision="rejeitado" data-id="'+p.id+'">Rejeitar</button></div>':"";
+   return '<article class="attendance-request"><div><strong>'+escaparHTML(pessoa.nome||"Colaborador")+' · Matrícula '+escaparHTML(pessoa.matricula||"")+'</strong><p>'+dataPonto(p.data_marcacao)+' · '+escaparHTML(p.tipo_ajuste)+'</p><small>Original: '+escaparHTML(p.hora_original||"—")+' · Solicitada: '+escaparHTML(p.hora_solicitada||"—")+'</small><p>'+escaparHTML(p.motivo)+'</p>'+acoes+'</div><span class="status-pill status-'+p.estado+'">'+estadoPonto(p.estado)+'</span></article>';
+  }).join("");
+  alvo.querySelectorAll("[data-rh-decision]").forEach(b=>b.addEventListener("click",()=>decidirAjustePonto(b.dataset.id,b.dataset.rhDecision)));
+ }catch(err){alvo.innerHTML='<div class="empty">Erro ao consultar pedidos RH: '+escaparHTML(err.message||"erro")+'</div>';}
+}
+async function decidirAjustePonto(id,estado){
+ if(!["rh","superadmin"].includes(currentProfile?.perfil))return;
+ const resposta=document.querySelector('[data-rh-response="'+id+'"]')?.value.trim()||null;
+ try{
+  const {error}=await sb.from("rh_ponto_pedidos").update({estado,decidido_por:(await sb.auth.getUser()).data.user.id,decidido_em:new Date().toISOString(),resposta_rh:resposta}).eq("id",id).eq("estado","pendente");
+  if(error)throw error;
+  toast(estado==="aprovado"?"Pedido aprovado.":"Pedido rejeitado.");
+  await Promise.all([carregarPedidosPontoRH(),carregarPedidosPontoProprios()]);
+ }catch(err){toast("Não foi possível guardar a decisão: "+(err.message||"erro"));}
+}
+document.getElementById("attendanceMonth")?.addEventListener("change",carregarMarcacoesPonto);
+document.getElementById("attendanceRefresh")?.addEventListener("click",carregarAjustePonto);
+document.getElementById("attendanceRhRefresh")?.addEventListener("click",carregarPedidosPontoRH);
 
 function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),4500)}
 document.getElementById("today").textContent=new Intl.DateTimeFormat("pt-PT",{dateStyle:"long"}).format(new Date());
