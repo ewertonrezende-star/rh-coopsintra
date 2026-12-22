@@ -106,6 +106,20 @@ def fetch_all_transactions(base_url, token, start_time, end_time, page_size):
     return rows, expected_count
 
 
+def to_supabase_timestamp(value):
+    if not value:
+        return None
+    if isinstance(value, str):
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    else:
+        return value
+    # A API ZKBio devolve frequentemente hora local sem offset.
+    # Nesse caso, assume-se o fuso horário local do computador sincronizador.
+    if parsed.tzinfo is None:
+        parsed = parsed.astimezone()
+    return parsed.isoformat()
+
+
 def normalize(row):
     external_id = row.get("id") or row.get("transaction_id") or row.get("punch_id")
     emp_code = row.get("emp_code")
@@ -126,11 +140,11 @@ def normalize(row):
         "origem": "zkbio",
         "registo_externo_id": str(external_id),
         "emp_code": str(emp_code),
-        "punch_time": punch_time,
+        "punch_time": to_supabase_timestamp(punch_time),
         "punch_state": None if row.get("punch_state") is None else str(row.get("punch_state")),
         "verify_type": None if row.get("verify_type") is None else str(row.get("verify_type")),
         "terminal": None if terminal is None else str(terminal),
-        "upload_time": row.get("upload_time"),
+        "upload_time": to_supabase_timestamp(row.get("upload_time")),
         "dados_originais": row,
     }
 
@@ -165,7 +179,7 @@ def get_start_time(default_start):
             state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
             last = datetime.fromisoformat(state["last_success_utc"])
             overlap = int(os.getenv("SYNC_OVERLAP_DAYS", "3"))
-            start = last - timedelta(days=overlap)
+            start = last.astimezone().replace(tzinfo=None) - timedelta(days=overlap)
             return start.strftime("%Y-%m-%d %H:%M:%S")
         except Exception:
             print("Aviso: estado anterior inválido; será usada a data inicial configurada.")
@@ -188,7 +202,8 @@ def main():
     batch_size = int(os.getenv("SUPABASE_BATCH_SIZE", "500"))
 
     now = datetime.now(timezone.utc)
-    end_time = now.strftime("%Y-%m-%d %H:%M:%S")
+    # Os filtros da API são enviados sem offset; usar a hora local da máquina.
+    end_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     start_time = get_start_time(default_start)
     print(f"Intervalo ZKBio: {start_time} até {end_time}")
     print("A autenticar no ZKBio Time...")
