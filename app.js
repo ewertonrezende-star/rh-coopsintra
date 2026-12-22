@@ -261,9 +261,9 @@ function camposEdicaoPedido(p){
   if(p.tipo==="ferias") return input("Data de início","data_inicio","date",p.data_inicio)+input("Data de fim","data_fim","date",p.data_fim)+area("Observações","observacoes",obs);
   return "";
 }
-function cartaoPedido(p){
+function cartaoPedido(p,permitirAcoes=true){
   const estado = ["pendente","aprovado","rejeitado"].includes(p.estado) ? p.estado : "pendente";
-  const acoes=estado==="pendente"&&["falta","atraso","afastamento","ferias"].includes(p.tipo)
+  const acoes=permitirAcoes&&estado==="pendente"&&["falta","atraso","afastamento","ferias"].includes(p.tipo)
     ? '<div class="request-owner-actions"><button type="button" class="secondary" data-open-own-edit="'+p.id+'">Editar pedido</button><button type="button" class="request-cancel-button" data-cancel-own-request="'+p.id+'">Cancelar pedido</button></div><form class="request-edit-panel hidden" data-own-edit-form="'+p.id+'"><div class="request-edit-grid">'+camposEdicaoPedido(p)+'</div><div class="request-edit-actions"><button type="submit" class="primary">Guardar alterações</button><button type="button" class="secondary" data-close-own-edit="'+p.id+'">Cancelar edição</button></div></form>'
     : "";
   return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio ? " · Hora prevista/início: "+escaparHTML(p.hora_inicio.slice(0,5)) : "")+(p.hora_fim ? " · Hora efetiva/fim: "+escaparHTML(p.hora_fim.slice(0,5)) : "")+'</div><div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+(p.resposta_rh?'<div class="request-answer"><b>Resposta dos RH:</b> '+escaparHTML(p.resposta_rh)+'</div>':"")+(p.documentos?.length?'<div class="document-list"><b>Documento enviado</b>'+p.documentos.map(d=>'<button type="button" class="secondary document-open" data-open-document data-path="'+escaparHTML(d.caminho_storage)+'">Abrir '+escaparHTML(d.nome_ficheiro)+'</button>').join("")+'</div>':"")+acoes+'</article>';
@@ -375,7 +375,7 @@ async function carregarPedidosRecentes(){
   if(!alvo || !currentProfile) return;
   try{
     const pedidos=(await obterPedidos()).slice(0,3);
-    alvo.innerHTML=pedidos.length?pedidos.map(cartaoPedido).join(""):'<div class="empty">Ainda não existem pedidos para apresentar.</div>';
+    alvo.innerHTML=pedidos.length?pedidos.map(p=>cartaoPedido(p,false)).join(""):'<div class="empty">Ainda não existem pedidos para apresentar.</div>';
     ligarBotoesDocumentos(alvo);
   }catch(e){alvo.innerHTML='<div class="empty">'+escaparHTML(e.message)+'</div>';}
 }
