@@ -521,8 +521,8 @@ async function renderCalendarioFerias(){
  const contador=document.getElementById("calendarPeriodCount");
  const areaFerias=["rh","superadmin"].includes(currentProfile?.perfil)?"Escritório, Lojas e Armazém":(currentProfile?.departamento==="Loja"?"Lojas":currentProfile?.departamento==="Armazem"?"Armazém":"Escritório");
  document.getElementById("calendarTitle").textContent="Calendário de férias — "+areaFerias;
- document.getElementById("calendarSubtitle").textContent=areaFerias==="Escritório e Lojas"?"Consulta e gestão dos dois calendários.":"A consultar os pedidos de férias da área "+areaFerias+".";
- document.getElementById("calendarAreaNotice").textContent=areaFerias==="Escritório e Lojas"?"Como RH/Superadmin, pode consultar os períodos do Escritório e de todas as Lojas.":"Este calendário apresenta apenas os pedidos pendentes e aprovados da área "+areaFerias+".";
+ document.getElementById("calendarSubtitle").textContent=areaFerias==="Escritório, Lojas e Armazém"?"Consulta e gestão dos dois calendários.":"A consultar os pedidos de férias da área "+areaFerias+".";
+ document.getElementById("calendarAreaNotice").textContent=areaFerias==="Escritório, Lojas e Armazém"?"Como RH/Superadmin, pode consultar os períodos do Escritório, de todas as Lojas e do Armazém.":"Este calendário apresenta apenas os pedidos pendentes e aprovados da área "+areaFerias+".";
  calendario.innerHTML='<div class="empty">A carregar pedidos de férias...</div>';
  lista.innerHTML='<div class="empty">A carregar períodos...</div>';
  try{
