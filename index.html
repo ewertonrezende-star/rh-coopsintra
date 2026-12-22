@@ -45,6 +45,7 @@
     <div class="navlabel">ÁREA DO COLABORADOR</div>
     <nav class="nav">
       <button class="active" data-page="home"><span class="ico">⌂</span> Início</button>
+      <button data-page="attendance"><span class="ico">◷</span> Ajuste de Ponto</button>
       <button data-page="absence"><span class="ico">▣</span> Justificar falta</button>
       <button data-page="late"><span class="ico">◷</span> Justificar atraso</button>
       <button data-page="leave"><span class="ico">◫</span> Afastamentos</button>
@@ -75,6 +76,23 @@
         <div class="notice" id="formNotice">O pedido será guardado de forma segura e ficará disponível em «Os meus pedidos» para acompanhar o estado.</div>
         <div id="holidayBalance" class="holiday-balance-panel hidden" aria-live="polite"></div>
         <form class="formwrap" id="requestForm"><div class="formgrid" id="formFields"></div><div class="actions"><button type="submit" class="primary">Enviar pedido</button><button type="button" class="secondary" data-back>Cancelar</button></div></form>
+      </section>
+      <section id="page-attendance" class="hidden">
+        <div class="heading"><div><div class="eyebrow">REGISTO DE PRESENÇAS</div><h1>Ajuste de Ponto</h1><p>Consulte as suas marcações e solicite correções quando necessário.</p></div></div>
+        <div class="attendance-toolbar">
+          <div class="field"><label for="attendanceMonth">Mês de consulta</label><input id="attendanceMonth" type="month"></div>
+          <button type="button" class="secondary" id="attendanceRefresh">Atualizar marcações</button>
+        </div>
+        <div class="notice">Pode solicitar ajustes apenas para o mês atual. Os meses anteriores ficam disponíveis para consulta. As marcações originais do ZKBio não são alteradas.</div>
+        <div id="attendanceList" class="attendance-list"><div class="empty">A carregar marcações...</div></div>
+        <div class="section attendance-requests-section">
+          <div class="sectionhead"><h3>Os meus pedidos de ajuste</h3></div>
+          <div id="attendanceOwnRequests" class="request-list"><div class="empty">A carregar pedidos...</div></div>
+        </div>
+        <section id="attendanceRhPanel" class="section hidden">
+          <div class="sectionhead"><div><h3>Pedidos de ajuste recebidos</h3><small>Área exclusiva de Recursos Humanos e Administração.</small></div><button type="button" class="secondary" id="attendanceRhRefresh">Atualizar</button></div>
+          <div id="attendanceRhRequests" class="request-list"><div class="empty">A carregar pedidos...</div></div>
+        </section>
       </section>
       <section id="page-calendar" class="hidden">
         <div class="heading"><div><div class="eyebrow">PLANEAMENTO ANUAL</div><h1 id="calendarTitle">Calendário de férias</h1><p id="calendarSubtitle">Consulte os períodos de férias da sua área.</p></div><div class="field" style="min-width:145px"><label for="calendarYear">Ano</label><select id="calendarYear"><option value="2026">2026</option><option value="2027" selected>2027</option><option value="2028">2028</option></select></div></div>
