@@ -248,9 +248,89 @@ function resumoDatas(p){
   if(p.data_inicio && p.data_fim) return dataPT(p.data_inicio)+" a "+dataPT(p.data_fim);
   return dataPT(p.data_inicio || p.data_fim);
 }
+function camposEdicaoPedido(p){
+  const obs=String(p.observacoes||"");
+  const periodo=obs.match(/^Período:\s*(.*?)\s*(?:\r?\n|$)/i)?.[1]||"Dia completo";
+  const descricao=obs.replace(/^Período:.*?(?:\r?\n|$)/i,"");
+  const input=(label,name,type,value,required=true)=>'<div class="field"><label>'+label+'</label><input type="'+type+'" name="'+name+'" value="'+escaparHTML(value||"")+'" '+(required?"required":"")+'></div>';
+  const select=(label,name,options,value)=>'<div class="field"><label>'+label+'</label><select name="'+name+'" required>'+options.map(o=>'<option value="'+escaparHTML(o)+'" '+(o===value?"selected":"")+'>'+escaparHTML(o)+'</option>').join("")+'</select></div>';
+  const area=(label,name,value)=>'<div class="field full"><label>'+label+'</label><textarea name="'+name+'">'+escaparHTML(value||"")+'</textarea></div>';
+  if(p.tipo==="falta") return input("Data da falta","data_ocorrencia","date",p.data_ocorrencia)+select("Período","periodo",["Dia completo","Manhã","Tarde","Outro"],periodo)+select("Motivo","motivo",["D - Dispensa","N - Nojo","d - Doença","B - Baixa","B.S. - Baixa Seguro","L.P. - Licença Paternidade"],p.motivo)+area("Descrição","descricao",descricao);
+  if(p.tipo==="atraso") return input("Data","data_ocorrencia","date",p.data_ocorrencia)+input("Hora prevista","hora_inicio","time",p.hora_inicio)+input("Hora efetiva","hora_fim","time",p.hora_fim)+area("Motivo","motivo",p.motivo);
+  if(p.tipo==="afastamento") return select("Tipo de afastamento","motivo",["Baixa médica","Licença","Outro"],p.motivo)+input("Data de início","data_inicio","date",p.data_inicio)+input("Data prevista de fim","data_fim","date",p.data_fim,false)+area("Observações","observacoes",obs);
+  if(p.tipo==="ferias") return input("Data de início","data_inicio","date",p.data_inicio)+input("Data de fim","data_fim","date",p.data_fim)+area("Observações","observacoes",obs);
+  return "";
+}
 function cartaoPedido(p){
   const estado = ["pendente","aprovado","rejeitado"].includes(p.estado) ? p.estado : "pendente";
-  return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio ? " · Hora prevista/início: "+escaparHTML(p.hora_inicio.slice(0,5)) : "")+(p.hora_fim ? " · Hora efetiva/fim: "+escaparHTML(p.hora_fim.slice(0,5)) : "")+'</div><div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+(p.resposta_rh?'<div class="request-answer"><b>Resposta dos RH:</b> '+escaparHTML(p.resposta_rh)+'</div>':"")+(p.documentos?.length?'<div class="document-list"><b>Documento enviado</b>'+p.documentos.map(d=>'<button type="button" class="secondary document-open" data-open-document data-path="'+escaparHTML(d.caminho_storage)+'">Abrir '+escaparHTML(d.nome_ficheiro)+'</button>').join("")+'</div>':"")+'</article>';
+  const acoes=estado==="pendente"&&["falta","atraso","afastamento","ferias"].includes(p.tipo)
+    ? '<div class="request-owner-actions"><button type="button" class="secondary" data-open-own-edit="'+p.id+'">Editar pedido</button><button type="button" class="request-cancel-button" data-cancel-own-request="'+p.id+'">Cancelar pedido</button></div><form class="request-edit-panel hidden" data-own-edit-form="'+p.id+'"><div class="request-edit-grid">'+camposEdicaoPedido(p)+'</div><div class="request-edit-actions"><button type="submit" class="primary">Guardar alterações</button><button type="button" class="secondary" data-close-own-edit="'+p.id+'">Cancelar edição</button></div></form>'
+    : "";
+  return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio ? " · Hora prevista/início: "+escaparHTML(p.hora_inicio.slice(0,5)) : "")+(p.hora_fim ? " · Hora efetiva/fim: "+escaparHTML(p.hora_fim.slice(0,5)) : "")+'</div><div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+(p.resposta_rh?'<div class="request-answer"><b>Resposta dos RH:</b> '+escaparHTML(p.resposta_rh)+'</div>':"")+(p.documentos?.length?'<div class="document-list"><b>Documento enviado</b>'+p.documentos.map(d=>'<button type="button" class="secondary document-open" data-open-document data-path="'+escaparHTML(d.caminho_storage)+'">Abrir '+escaparHTML(d.nome_ficheiro)+'</button>').join("")+'</div>':"")+acoes+'</article>';
+}
+async function guardarEdicaoPedido(id,form){
+  const dados=new FormData(form);
+  const valor=n=>String(dados.get(n)||"").trim();
+  const pedido=(await obterPedidos()).find(p=>String(p.id)===String(id));
+  if(!pedido||pedido.estado!=="pendente"){toast("Só é possível editar pedidos pendentes.");return;}
+  const alteracoes={};
+  if(pedido.tipo==="falta"){
+    alteracoes.data_ocorrencia=valor("data_ocorrencia");
+    alteracoes.motivo=valor("motivo");
+    alteracoes.observacoes="Período: "+valor("periodo")+"\n"+valor("descricao");
+  }else if(pedido.tipo==="atraso"){
+    alteracoes.data_ocorrencia=valor("data_ocorrencia");
+    alteracoes.hora_inicio=valor("hora_inicio")||null;
+    alteracoes.hora_fim=valor("hora_fim")||null;
+    alteracoes.motivo=valor("motivo");
+  }else if(pedido.tipo==="afastamento"){
+    alteracoes.data_inicio=valor("data_inicio");
+    alteracoes.data_fim=valor("data_fim")||null;
+    alteracoes.motivo=valor("motivo");
+    alteracoes.observacoes=valor("observacoes")||null;
+  }else if(pedido.tipo==="ferias"){
+    alteracoes.data_inicio=valor("data_inicio");
+    alteracoes.data_fim=valor("data_fim");
+    alteracoes.observacoes=valor("observacoes")||null;
+  }else return;
+  if(alteracoes.data_inicio&&alteracoes.data_fim&&alteracoes.data_fim<alteracoes.data_inicio){toast("A data de fim não pode ser anterior à data de início.");return;}
+  const botao=form.querySelector('button[type="submit"]');
+  botao.disabled=true;botao.textContent="A guardar...";
+  try{
+    const {data,error}=await sb.from("rh_pedidos").update(alteracoes)
+      .eq("id",id).eq("colaborador_id",currentProfile.id).eq("estado","pendente")
+      .select("id").maybeSingle();
+    if(error)throw error;
+    if(!data)throw new Error("O pedido não foi alterado. Confirme se continua pendente e se pertence à sua conta.");
+    toast("Pedido atualizado com sucesso.");
+    await carregarPedidos();
+    await carregarPedidosRecentes();
+  }catch(err){
+    toast("Não foi possível guardar as alterações: "+(err.message||"erro desconhecido"));
+    botao.disabled=false;botao.textContent="Guardar alterações";
+  }
+}
+async function cancelarPedidoProprio(id){
+  if(!confirm("Tem a certeza de que pretende cancelar este pedido pendente? Esta ação não pode ser anulada."))return;
+  try{
+    const {data:docs,error:docsError}=await sb.from("rh_documentos").select("id,caminho_storage").eq("pedido_id",id);
+    if(docsError)throw docsError;
+    const caminhos=(docs||[]).map(d=>d.caminho_storage).filter(Boolean);
+    if(caminhos.length){
+      const {error:storageError}=await sb.storage.from("rh-documentos").remove(caminhos);
+      if(storageError)throw new Error("Não foi possível remover o anexo: "+storageError.message);
+      const {error:metaError}=await sb.from("rh_documentos").delete().eq("pedido_id",id);
+      if(metaError)throw new Error("O anexo foi removido, mas não foi possível limpar o registo: "+metaError.message);
+    }
+    const {data,error}=await sb.from("rh_pedidos").delete()
+      .eq("id",id).eq("colaborador_id",currentProfile.id).eq("estado","pendente")
+      .select("id").maybeSingle();
+    if(error)throw error;
+    if(!data)throw new Error("O pedido não foi cancelado. Confirme se continua pendente.");
+    toast("Pedido cancelado com sucesso.");
+    await carregarPedidos();
+    await carregarPedidosRecentes();
+  }catch(err){toast("Não foi possível cancelar o pedido: "+(err.message||"erro desconhecido"));}
 }
 async function obterPedidos(){
   if(!currentProfile) return [];
@@ -278,6 +358,16 @@ async function carregarPedidos(){
     const pedidos=await obterPedidos();
     alvo.innerHTML=pedidos.length?pedidos.map(cartaoPedido).join(""):'<div class="empty">Ainda não submeteu pedidos.</div>';
     ligarBotoesDocumentos(alvo);
+    alvo.querySelectorAll("[data-open-own-edit]").forEach(btn=>btn.addEventListener("click",()=>{
+      const form=alvo.querySelector('[data-own-edit-form="'+btn.dataset.openOwnEdit+'"]');
+      form?.classList.remove("hidden");
+      btn.disabled=true;
+    }));
+    alvo.querySelectorAll("[data-close-own-edit]").forEach(btn=>btn.addEventListener("click",()=>carregarPedidos()));
+    alvo.querySelectorAll("[data-own-edit-form]").forEach(form=>form.addEventListener("submit",e=>{
+      e.preventDefault();guardarEdicaoPedido(form.dataset.ownEditForm,form);
+    }));
+    alvo.querySelectorAll("[data-cancel-own-request]").forEach(btn=>btn.addEventListener("click",()=>cancelarPedidoProprio(btn.dataset.cancelOwnRequest)));
   }catch(e){alvo.innerHTML='<div class="empty">'+escaparHTML(e.message)+'</div>';}
 }
 async function carregarPedidosRecentes(){
