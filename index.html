@@ -85,8 +85,10 @@
         <div class="heading"><div><div class="eyebrow">REGISTO DE PRESENÇAS</div><h1>Ajuste de Ponto</h1><p>Consulte as suas marcações e solicite correções quando necessário.</p></div></div>
         <div class="attendance-toolbar">
           <div class="field"><label for="attendanceMonth">Mês de consulta</label><input id="attendanceMonth" type="month"></div>
+          <div class="field hidden" id="attendanceEmployeeWrap"><label for="attendanceEmployee">Colaborador</label><select id="attendanceEmployee"><option value="">Todos os colaboradores</option></select></div>
           <button type="button" class="secondary" id="attendanceRefresh">Atualizar marcações</button>
         </div>
+        <div id="attendanceSummary" class="attendance-summary" aria-live="polite"></div>
         <div class="notice">Pode solicitar ajustes apenas para o mês atual. Os meses anteriores ficam disponíveis para consulta. As marcações originais do ZKBio não são alteradas.</div>
         <div id="attendanceList" class="attendance-list"><div class="empty">A carregar marcações...</div></div>
         <div class="section attendance-requests-section">
@@ -96,6 +98,33 @@
         <section id="attendanceRhPanel" class="section hidden">
           <div class="sectionhead"><div><h3>Pedidos de ajuste recebidos</h3><small>Área exclusiva de Recursos Humanos e Administração.</small></div><button type="button" class="secondary" id="attendanceRhRefresh">Atualizar</button></div>
           <div id="attendanceRhRequests" class="request-list"><div class="empty">A carregar pedidos...</div></div>
+          
+          <section class="attendance-close-panel">
+            <div class="sectionhead"><div><h3>Conferência e fecho mensal</h3><small>Área exclusiva de Recursos Humanos e Administração.</small><small id="attendancePrintMonth" class="attendance-print-month"></small></div><span id="attendanceCloseStatus" class="status-pill">A carregar</span></div>
+            <div class="attendance-close-tools">
+              <div class="field"><label for="attendanceCloseMonth">Mês a fechar</label><input id="attendanceCloseMonth" type="month"></div>
+              <button type="button" class="secondary" id="attendanceCloseRefresh">Atualizar folha</button>
+              <button type="button" class="secondary" id="attendanceExportCsv">Exportar Excel (CSV)</button>
+              <button type="button" class="secondary" id="attendancePrint">Gerar PDF / Imprimir</button>
+              <button type="button" class="primary" id="attendanceCloseButton">Fechar mês</button>
+              <button type="button" class="secondary hidden" id="attendanceReopenButton">Reabrir mês</button>
+            </div>
+            <div class="attendance-add-day">
+              <strong>Adicionar dia sem marcação / justificar ausência</strong>
+              <div class="attendance-add-grid">
+                <div class="field"><label for="attendanceAddEmployee">Colaborador</label><select id="attendanceAddEmployee"></select></div>
+                <div class="field"><label for="attendanceAddDate">Data</label><input id="attendanceAddDate" type="date"></div>
+                <div class="field"><label for="attendanceAddStatus">Situação</label><select id="attendanceAddStatus"><option value="falta">Falta</option><option value="ferias">Férias</option><option value="baixa">Baixa</option><option value="dispensa">Dispensa</option><option value="folga">Folga</option><option value="outro">Outro</option></select></div>
+                <div class="field"><label for="attendanceAddNote">Observação / justificação</label><input id="attendanceAddNote" type="text" maxlength="500" placeholder="Motivo ou referência"></div>
+                <button type="button" class="secondary" id="attendanceAddDayButton">Adicionar dia</button>
+              </div>
+            </div>
+            <div id="attendanceCloseSummary" class="attendance-summary"></div>
+            <div id="attendanceCloseTableWrap" class="attendance-close-table-wrap">
+              <div class="empty">Selecione o mês e atualize a folha.</div>
+            </div>
+            <p class="attendance-close-footnote">Os horários sugeridos seguem a ordem cronológica e agrupam toques repetidos com intervalo até 60 segundos. Todas as marcações originais continuam visíveis e preservadas. As correções ficam guardadas separadamente, com auditoria.</p>
+          </section>
         </section>
       </section>
       <section id="page-calendar" class="hidden">

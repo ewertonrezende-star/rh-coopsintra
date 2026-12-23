@@ -37,9 +37,9 @@ A importação é paginada. O identificador externo do ZKBio é usado para evita
 
 ## Atualizações seguintes
 
-Depois da primeira sincronização concluída, o sincronizador usa o último sucesso guardado localmente e reconsulta os últimos 3 dias, para apanhar marcações que tenham chegado atrasadas. Faz upsert pelo identificador externo.
+**Comportamento da versão atual:** cada execução volta a consultar os últimos 3 meses (não utiliza estado incremental local). O upsert pelo identificador externo evita duplicações, mas executar a cada 5 minutos volta a descarregar e verificar todo esse período.
 
-Para automatizar, configurar o Agendador de Tarefas do Windows para executar a cada 5 minutos:
+Para automatizar, configurar o Agendador de Tarefas do Windows com uma frequência adequada à operação. **Não configurar de 5 em 5 minutos nesta versão**, porque cada execução consulta novamente os últimos 3 meses. A sincronização incremental deverá ser implementada e validada antes de uma frequência tão curta. Quando essa versão estiver pronta, os parâmetros do Agendador serão:
 
 - Programa: caminho completo para `python.exe`
 - Argumentos: caminho completo para `zkbio_sync.py` seguido de `--apply`

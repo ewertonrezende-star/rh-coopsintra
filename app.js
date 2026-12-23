@@ -692,35 +692,119 @@ function dataPonto(v){
 function estadoPonto(e){
  return e==="aprovado"?"Aprovado":e==="rejeitado"?"Rejeitado":"Pendente";
 }
+let colaboradoresPontoCache=[];
+
+async function carregarFiltroColaboradoresPonto(){
+ const equipa=["rh","superadmin"].includes(currentProfile?.perfil);
+ const campo=document.getElementById("attendanceEmployeeWrap");
+ const select=document.getElementById("attendanceEmployee");
+ if(!campo||!select)return;
+ campo.classList.toggle("hidden",!equipa);
+ if(!equipa)return;
+ const selecionado=select.value;
+ try{
+  const {data,error}=await sb.from("rh_colaboradores")
+   .select("id,nome,matricula,departamento")
+   .eq("ativo",true).order("nome",{ascending:true});
+  if(error)throw error;
+  colaboradoresPontoCache=data||[];
+  select.innerHTML='<option value="">Todos os colaboradores</option>'+colaboradoresPontoCache.map(c=>'<option value="'+escaparHTML(c.id)+'">'+escaparHTML(c.nome)+' · '+escaparHTML(c.matricula)+'</option>').join("");
+  if(selecionado&&colaboradoresPontoCache.some(c=>c.id===selecionado))select.value=selecionado;
+ }catch(err){
+  select.innerHTML='<option value="">Não foi possível carregar colaboradores</option>';
+  toast("Não foi possível carregar a lista de colaboradores: "+(err.message||"erro"));
+ }
+}
+
+function descricaoEstadoPonto(registo){
+ const estado=String(registo.punch_state??"");
+ if(estado==="255")return "Estado desconhecido (255)";
+ if(registo.punch_state_display&&registo.punch_state_display!=="Desconhecido")return registo.punch_state_display;
+ if(estado==="0")return "Check In";
+ if(estado==="1")return "Check Out";
+ return registo.punch_state_display|| (estado? "Estado "+estado : "Marcação");
+}
+
 async function carregarAjustePonto(){
  const mes=document.getElementById("attendanceMonth");
  if(!mes)return;
  if(!mes.value)mes.value=mesAtualISO();
  const equipa=["rh","superadmin"].includes(currentProfile?.perfil);
  document.getElementById("attendanceRhPanel")?.classList.toggle("hidden",!equipa);
- await Promise.all([carregarMarcacoesPonto(),carregarPedidosPontoProprios(),equipa?carregarPedidosPontoRH():Promise.resolve()]);
+ await carregarFiltroColaboradoresPonto();
+ await Promise.all([carregarMarcacoesPonto(),carregarPedidosPontoProprios(),equipa?carregarPedidosPontoRH():Promise.resolve(),equipa?carregarFolhaFechoPonto():Promise.resolve()]);
 }
+
 async function carregarMarcacoesPonto(){
  const alvo=document.getElementById("attendanceList");
+ const resumo=document.getElementById("attendanceSummary");
  if(!alvo||!currentProfile)return;
  const mes=document.getElementById("attendanceMonth").value||mesAtualISO();
  const inicio=mes+"-01";
  const [ano,numero]=mes.split("-").map(Number);
  const fim=dataLocalISO(new Date(ano,numero,0));
+ const equipa=["rh","superadmin"].includes(currentProfile.perfil);
+ const colaboradorSelecionado=equipa?document.getElementById("attendanceEmployee")?.value||"":"";
  alvo.innerHTML='<div class="empty">A carregar marcações...</div>';
+ if(resumo)resumo.innerHTML="";
  try{
-  let q=sb.from("rh_ponto_marcacoes").select("id,emp_code,punch_time,punch_state,verify_type,terminal").gte("punch_time",inicio+"T00:00:00").lte("punch_time",fim+"T23:59:59").order("punch_time",{ascending:true});
-  if(!["rh","superadmin"].includes(currentProfile.perfil))q=q.eq("emp_code",String(currentProfile.matricula));
-  const {data,error}=await q;
-  if(error)throw error;
-  const registos=data||[];
-  if(!registos.length){alvo.innerHTML='<div class="empty">Não existem marcações importadas para este mês. Se os dados ainda não foram sincronizados, serão apresentados após a ligação ao ZKBio.</div>';return;}
+  const obterPagina=async(de,ate)=>{
+   let q=sb.from("rh_ponto_marcacoes")
+    .select("id,colaborador_id,emp_code,punch_time,punch_state,punch_state_display,verify_type,verify_type_display,terminal,terminal_alias")
+    .gte("punch_time",inicio+"T00:00:00")
+    .lte("punch_time",fim+"T23:59:59")
+    .order("punch_time",{ascending:true})
+    .order("id",{ascending:true})
+    .range(de,ate);
+   if(!equipa)q=q.eq("colaborador_id",currentProfile.id);
+   else if(colaboradorSelecionado)q=q.eq("colaborador_id",colaboradorSelecionado);
+   return q;
+  };
+  const registos=[];
+  for(let offset=0;offset<10000;offset+=1000){
+   const {data,error}=await obterPagina(offset,offset+999);
+   if(error)throw error;
+   registos.push(...(data||[]));
+   if(!data||data.length<1000)break;
+  }
+  if(!registos.length){
+   if(resumo)resumo.innerHTML='<div class="attendance-stat"><strong>0</strong><span>Marcações no período</span></div>';
+   alvo.innerHTML='<div class="empty">Não existem marcações importadas para este mês ou para o colaborador selecionado.</div>';
+   return;
+  }
   const atual=mes===mesAtualISO();
+  const ids=[...new Set(registos.map(r=>r.colaborador_id).filter(Boolean))];
+  let pessoas=colaboradoresPontoCache;
+  if(equipa&&ids.some(id=>!pessoas.some(c=>c.id===id))){
+   const {data:p,error:pe}=await sb.from("rh_colaboradores").select("id,nome,matricula,departamento").in("id",ids);
+   if(pe)throw pe;
+   pessoas=[...pessoas,...(p||[])];
+  }
+  const mapaPessoas=new Map(pessoas.map(c=>[c.id,c]));
+  const dias=new Set(registos.map(r=>String(r.punch_time).slice(0,10)));
+  const desconhecidos=registos.filter(r=>String(r.punch_state??"")==="255").length;
+  if(resumo)resumo.innerHTML=
+   '<div class="attendance-stat"><strong>'+registos.length+'</strong><span>Marcações</span></div>'+
+   '<div class="attendance-stat"><strong>'+dias.size+'</strong><span>Dias com registos</span></div>'+
+   '<div class="attendance-stat"><strong>'+desconhecidos+'</strong><span>Estados desconhecidos</span></div>';
   const porDia=new Map();
   registos.forEach(r=>{const dia=String(r.punch_time).slice(0,10);if(!porDia.has(dia))porDia.set(dia,[]);porDia.get(dia).push(r)});
-  alvo.innerHTML=[...porDia.entries()].map(([dia,lista])=>'<article class="attendance-day"><div class="attendance-day-head"><strong>'+dataPonto(dia)+'</strong><span>'+lista.length+' marcação(ões)</span></div><div class="attendance-punches">'+lista.map(r=>'<div class="attendance-punch"><div><strong>'+horaPonto(r.punch_time)+'</strong><small>'+escaparHTML(r.punch_state||"Marcação")+(r.terminal?' · '+escaparHTML(r.terminal):"")+'</small></div>'+(atual?'<button type="button" class="secondary" data-attendance-request="'+r.id+'" data-date="'+dia+'" data-time="'+horaPonto(r.punch_time)+'">Solicitar ajuste</button>':'<span class="attendance-readonly">Consulta</span>')+'</div>').join("")+'</div></article>').join("");
+  alvo.innerHTML=[...porDia.entries()].map(([dia,lista])=>
+   '<article class="attendance-day"><div class="attendance-day-head"><strong>'+dataPonto(dia)+'</strong><span>'+lista.length+' marcação(ões)</span></div><div class="attendance-punches">'+
+   lista.map(r=>{
+    const pessoa=mapaPessoas.get(r.colaborador_id);
+    const identificacao=equipa&&pessoa?'<small>'+escaparHTML(pessoa.nome)+' · Matrícula '+escaparHTML(pessoa.matricula)+'</small>':"";
+    const terminal=r.terminal_alias||r.terminal||"";
+    const estado=descricaoEstadoPonto(r);
+    return '<div class="attendance-punch"><div><strong>'+horaPonto(r.punch_time)+'</strong>'+identificacao+'<small>'+escaparHTML(estado)+(terminal?' · '+escaparHTML(terminal):"")+'</small></div>'+
+     (atual&&!equipa?'<button type="button" class="secondary" data-attendance-request="'+escaparHTML(r.id)+'" data-date="'+dia+'" data-time="'+horaPonto(r.punch_time)+'">Solicitar ajuste</button>':'<span class="attendance-readonly">'+(equipa?'Registo original':'Consulta')+'</span>')+'</div>';
+   }).join("")+'</div></article>'
+  ).join("");
   alvo.querySelectorAll("[data-attendance-request]").forEach(b=>b.addEventListener("click",()=>abrirPedidoAjustePonto(b.dataset.attendanceRequest,b.dataset.date,b.dataset.time)));
- }catch(err){alvo.innerHTML='<div class="empty">Não foi possível carregar as marcações: '+escaparHTML(err.message||"erro")+'</div>';}
+ }catch(err){
+  alvo.innerHTML='<div class="empty">Não foi possível carregar as marcações: '+escaparHTML(err.message||"erro")+'</div>';
+  if(resumo)resumo.innerHTML="";
+ }
 }
 async function abrirPedidoAjustePonto(marcacaoId,data,hora){
  const modal=document.createElement("div");
@@ -781,8 +865,154 @@ async function decidirAjustePonto(id,estado){
  }catch(err){toast("Não foi possível guardar a decisão: "+(err.message||"erro"));}
 }
 document.getElementById("attendanceMonth")?.addEventListener("change",carregarMarcacoesPonto);
+document.getElementById("attendanceEmployee")?.addEventListener("change",carregarMarcacoesPonto);
 document.getElementById("attendanceRefresh")?.addEventListener("click",carregarAjustePonto);
 document.getElementById("attendanceRhRefresh")?.addEventListener("click",carregarPedidosPontoRH);
+
+
+/* Conferência, edição e fecho mensal — exclusivo RH */
+let folhaPontoAtual = [];
+let estadoFechoPonto = "aberto";
+function minutosPonto(v){if(!v)return null;const p=v.split(":").map(Number);return p.length>=2&&p.every(Number.isFinite)?p[0]*60+p[1]:null;}
+function totalDiaPonto(r){if(r.situacao!=="presente")return "—";const a=minutosPonto(r.entrada),b=minutosPonto(r.saida_almoco),c=minutosPonto(r.entrada_almoco),d=minutosPonto(r.saida);if([a,b,c,d].some(x=>x===null)||!(a<=b&&b<=c&&c<=d))return "—";const total=(b-a)+(d-c);return String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");}
+function escapeCsvPonto(v){
+ let s=String(v??"");
+ if(/^[=+@\-\t\r]/.test(s))s="'"+s;
+ return '"'+s.replace(/"/g,'""')+'"';
+}
+function formatarDataISO(d){
+ const x=new Date(d+"T00:00:00");
+ return Number.isNaN(x.getTime())?d:new Intl.DateTimeFormat("pt-PT").format(x);
+}
+async function carregarFolhaFechoPonto(){
+ if(!["rh","superadmin"].includes(currentProfile?.perfil))return;
+ const mesEl=document.getElementById("attendanceCloseMonth");
+ if(!mesEl)return;
+ if(!mesEl.value)mesEl.value=document.getElementById("attendanceMonth")?.value||mesAtualISO();
+ const mes=mesEl.value, inicio=mes+"-01";
+ const printMes=document.getElementById("attendancePrintMonth");
+ if(printMes)printMes.textContent="COOPSINTRA · Folha mensal de assiduidade · "+mes.split("-").reverse().join("/");
+ const [ano,num]=mes.split("-").map(Number), fim=dataLocalISO(new Date(ano,num,0));
+ const wrap=document.getElementById("attendanceCloseTableWrap");
+ wrap.innerHTML='<div class="empty">A carregar folha mensal...</div>';
+ try{
+  const {data:colabs,error:ec}=await sb.from("rh_colaboradores").select("id,nome,matricula,departamento").eq("ativo",true).order("nome");
+  if(ec)throw ec;
+  const add=document.getElementById("attendanceAddEmployee");
+  if(add){const keep=add.value;add.innerHTML=(colabs||[]).map(c=>'<option value="'+escaparHTML(c.id)+'">'+escaparHTML(c.nome)+' · '+escaparHTML(c.matricula)+'</option>').join("");if(keep)add.value=keep;}
+  const lerPaginas=async tabela=>{
+   const out=[];for(let off=0;off<10000;off+=1000){
+    const {data,error}=await sb.from(tabela).select("*").gte("data",inicio).lte("data",fim).order("data").range(off,off+999);
+    if(error)throw error;out.push(...(data||[]));if(!data||data.length<1000)break;
+   }return out;
+  };
+  const [punches,edicoes,fechoRes]=await Promise.all([
+   (async()=>{const out=[];for(let off=0;off<10000;off+=1000){const {data,error}=await sb.from("rh_ponto_marcacoes").select("id,colaborador_id,punch_time,punch_state,punch_state_display,terminal_alias,terminal").gte("punch_time",inicio+"T00:00:00").lte("punch_time",fim+"T23:59:59").order("punch_time").range(off,off+999);if(error)throw error;out.push(...(data||[]));if(!data||data.length<1000)break;}return out;})(),
+   lerPaginas("rh_ponto_dias"),
+   sb.from("rh_ponto_fechamentos").select("*").eq("mes",inicio).maybeSingle()
+  ]);
+  if(fechoRes.error)throw fechoRes.error;
+  const grupos=new Map();
+  punches.forEach(p=>{const key=p.colaborador_id+"|"+String(p.punch_time).slice(0,10);if(!grupos.has(key))grupos.set(key,[]);grupos.get(key).push(p);});
+  const mapaEdicoes=new Map(edicoes.map(e=>[e.colaborador_id+"|"+e.data,e]));
+  edicoes.forEach(e=>{const key=e.colaborador_id+"|"+e.data;if(!grupos.has(key))grupos.set(key,[]);});
+  const mapaColabs=new Map((colabs||[]).map(c=>[c.id,c]));
+  folhaPontoAtual=[...grupos.entries()].map(([key,lista])=>{
+   const [cid,data]=key.split("|"), pessoa=mapaColabs.get(cid);if(!pessoa)return null;
+   lista.sort((a,b)=>String(a.punch_time).localeCompare(String(b.punch_time)));
+   const distintas=[];
+   lista.forEach(p=>{const ultima=distintas[distintas.length-1];if(!ultima||Date.parse(p.punch_time)-Date.parse(ultima.punch_time)>60000)distintas.push(p);});
+   const orig=[distintas[0],distintas[1],distintas[2],distintas[3]].map(x=>x?String(x.punch_time).slice(11,16):"");
+   const ed=mapaEdicoes.get(key);
+   return {colaborador_id:cid,nome:pessoa.nome,matricula:pessoa.matricula,departamento:pessoa.departamento,data,originais:lista.map(x=>String(x.punch_time).slice(11,19)),entrada:ed?.entrada?.slice(0,5)??orig[0],saida_almoco:ed?.saida_almoco?.slice(0,5)??orig[1],entrada_almoco:ed?.entrada_almoco?.slice(0,5)??orig[2],saida:ed?.saida?.slice(0,5)??orig[3],situacao:ed?.situacao||"presente",observacoes:ed?.observacoes||"",temEdicao:!!ed};
+  }).filter(Boolean).sort((a,b)=>a.nome.localeCompare(b.nome,"pt")||a.data.localeCompare(b.data));
+  const fecho=fechoRes.data;
+  estadoFechoPonto=fecho?.estado||"aberto";
+  const fechado=estadoFechoPonto==="fechado";
+  const status=document.getElementById("attendanceCloseStatus");
+  if(status){status.textContent=fechado?"Mês fechado":"Mês aberto";status.className="status-pill status-"+(fechado?"aprovado":"pendente");}
+  document.getElementById("attendanceCloseButton")?.classList.toggle("hidden",fechado);
+  document.getElementById("attendanceReopenButton")?.classList.toggle("hidden",!fechado);
+  const sum=document.getElementById("attendanceCloseSummary");
+  const pessoas=new Set(folhaPontoAtual.map(x=>x.colaborador_id));
+  if(sum)sum.innerHTML='<div class="attendance-stat"><strong>'+folhaPontoAtual.length+'</strong><span>Dias com registo</span></div><div class="attendance-stat"><strong>'+pessoas.size+'</strong><span>Colaboradores na folha</span></div><div class="attendance-stat"><strong>'+edicoes.length+'</strong><span>Dias conferidos / editados</span></div>';
+  if(!folhaPontoAtual.length){wrap.innerHTML='<div class="empty">Não existem marcações ou dias justificados neste mês. Pode adicionar um dia manualmente.</div>';return;}
+  wrap.innerHTML='<div class="attendance-table-scroll"><table class="attendance-close-table"><thead><tr><th>Colaborador</th><th>Data</th><th>Entrada</th><th>Saída almoço</th><th>Regresso</th><th>Saída</th><th>Total diário</th><th>Situação</th><th>Observações</th><th>Registos ZKBio</th><th></th></tr></thead><tbody>'+
+   folhaPontoAtual.map((r,i)=>'<tr data-folha-row="'+i+'"><td><strong>'+escaparHTML(r.nome)+'</strong><small>'+escaparHTML(r.matricula)+' · '+escaparHTML(r.departamento)+'</small></td><td>'+formatarDataISO(r.data)+'</td>'+
+   ["entrada","saida_almoco","entrada_almoco","saida"].map(k=>'<td><input type="time" data-field="'+k+'" value="'+escaparHTML(r[k])+'" '+(fechado?"disabled":"")+'></td>').join("")+
+   '<td><strong>'+totalDiaPonto(r)+'</strong></td>'+
+   '<td><select data-field="situacao" '+(fechado?"disabled":"")+'>'+[["presente","Presente"],["falta","Falta"],["ferias","Férias"],["baixa","Baixa"],["dispensa","Dispensa"],["folga","Folga"],["outro","Outro"]].map(([v,l])=>'<option value="'+v+'" '+(r.situacao===v?"selected":"")+'>'+l+'</option>').join("")+'</select></td>'+
+   '<td><input type="text" data-field="observacoes" maxlength="500" value="'+escaparHTML(r.observacoes)+'" '+(fechado?"disabled":"")+'></td>'+
+   '<td><small title="'+escaparHTML(r.originais.join(", "))+'">'+escaparHTML(r.originais.join(" · ")||"Sem marcações")+'</small></td>'+
+   '<td>'+(fechado?'<span class="attendance-readonly">Fechado</span>':'<button type="button" class="primary" data-save-folha="'+i+'">Guardar</button>')+'</td></tr>').join("")+
+   '</tbody></table></div>';
+  wrap.querySelectorAll("[data-folha-row]").forEach(tr=>{
+   const atualizarTotal=()=>{
+    const valor=k=>tr.querySelector('[data-field="'+k+'"]')?.value||"";
+    const resumo={situacao:valor("situacao"),entrada:valor("entrada"),saida_almoco:valor("saida_almoco"),entrada_almoco:valor("entrada_almoco"),saida:valor("saida")};
+    const celula=tr.querySelector("td:nth-child(7) strong");
+    if(celula)celula.textContent=totalDiaPonto(resumo);
+   };
+   tr.querySelectorAll('input[type="time"],select[data-field="situacao"]').forEach(el=>el.addEventListener("change",atualizarTotal));
+  });
+  wrap.querySelectorAll("[data-save-folha]").forEach(b=>b.addEventListener("click",()=>guardarDiaFolha(Number(b.dataset.saveFolha),b)));
+ }catch(err){wrap.innerHTML='<div class="empty">Erro ao carregar folha: '+escaparHTML(err.message||"erro")+'</div>';toast("Falha na folha de ponto: "+(err.message||"erro"));}
+}
+async function guardarDiaFolha(i,btn){
+ if(estadoFechoPonto==="fechado"){toast("O mês está fechado. Reabra-o antes de editar.");return;}
+ const r=folhaPontoAtual[i],tr=btn.closest("tr");if(!r||!tr)return;
+ const valor=k=>tr.querySelector('[data-field="'+k+'"]')?.value||null;
+ const horarios=[valor("entrada"),valor("saida_almoco"),valor("entrada_almoco"),valor("saida")];
+ if(horarios.every(Boolean)){
+  const mins=horarios.map(minutosPonto);
+  if(mins.some(x=>x===null)||!(mins[0]<=mins[1]&&mins[1]<=mins[2]&&mins[2]<=mins[3])){
+   toast("Os horários devem respeitar a ordem: entrada, saída para almoço, regresso e saída final.");return;
+  }
+ }
+ const payload={colaborador_id:r.colaborador_id,data:r.data,entrada:horarios[0],saida_almoco:horarios[1],entrada_almoco:horarios[2],saida:horarios[3],situacao:valor("situacao")||"presente",observacoes:valor("observacoes"),atualizado_por:(await sb.auth.getUser()).data.user?.id||null};
+ btn.disabled=true;btn.textContent="A guardar...";
+ try{const {error}=await sb.from("rh_ponto_dias").upsert(payload,{onConflict:"colaborador_id,data"});if(error)throw error;toast("Dia guardado e alteração registada no histórico.");await carregarFolhaFechoPonto();}
+ catch(err){toast("Não foi possível guardar: "+(err.message||"erro"));btn.disabled=false;btn.textContent="Guardar";}
+}
+async function adicionarDiaFolha(){
+ if(estadoFechoPonto==="fechado"){toast("O mês está fechado. Reabra-o antes de adicionar dias.");return;}
+ const cid=document.getElementById("attendanceAddEmployee")?.value,data=document.getElementById("attendanceAddDate")?.value,situacao=document.getElementById("attendanceAddStatus")?.value||"falta",obs=document.getElementById("attendanceAddNote")?.value.trim()||null;
+ if(!cid||!data){toast("Selecione o colaborador e a data.");return;}
+ if(folhaPontoAtual.some(r=>r.colaborador_id===cid&&r.data===data)){toast("Este colaborador já tem uma linha nesta data. Edite a linha existente para não substituir horários.");return;}
+ if(data.slice(0,7)!==document.getElementById("attendanceCloseMonth").value){toast("A data deve pertencer ao mês selecionado.");return;}
+ try{const {data:auth}=await sb.auth.getUser();const {error}=await sb.from("rh_ponto_dias").upsert({colaborador_id:cid,data,situacao,observacoes:obs,atualizado_por:auth.user?.id||null},{onConflict:"colaborador_id,data"});if(error)throw error;document.getElementById("attendanceAddNote").value="";toast("Dia adicionado à folha.");await carregarFolhaFechoPonto();}
+ catch(err){toast("Não foi possível adicionar o dia: "+(err.message||"erro"));}
+}
+async function fecharMesPonto(){
+ const incompletos=folhaPontoAtual.filter(r=>r.situacao==="presente"&&totalDiaPonto(r)==="—").length;
+ if(incompletos){toast("Não é possível fechar: existem "+incompletos+" dia(s) com horários incompletos ou fora de ordem. Corrija-os ou altere a situação antes do fecho.");return;}
+ if(!confirm("Fechar o mês "+document.getElementById("attendanceCloseMonth").value+"? As edições ficarão bloqueadas até uma reabertura pelo RH."))return;
+ const mes=document.getElementById("attendanceCloseMonth").value+"-01";
+ try{const {data:auth}=await sb.auth.getUser();const {error}=await sb.from("rh_ponto_fechamentos").upsert({mes,estado:"fechado",fechado_por:auth.user?.id||null,fechado_em:new Date().toISOString(),reaberto_por:null,reaberto_em:null,motivo_reabertura:null},{onConflict:"mes"});if(error)throw error;toast("Mês fechado. As alterações estão bloqueadas.");await carregarFolhaFechoPonto();}
+ catch(err){toast("Não foi possível fechar o mês: "+(err.message||"erro"));}
+}
+async function reabrirMesPonto(){
+ const motivo=prompt("Indique o motivo da reabertura do mês:");
+ if(!motivo?.trim())return;
+ const mes=document.getElementById("attendanceCloseMonth").value+"-01";
+ try{const {data:auth}=await sb.auth.getUser();const {error}=await sb.from("rh_ponto_fechamentos").update({estado:"aberto",reaberto_por:auth.user?.id||null,reaberto_em:new Date().toISOString(),motivo_reabertura:motivo.trim()}).eq("mes",mes);if(error)throw error;toast("Mês reaberto. As alterações voltaram a estar disponíveis.");await carregarFolhaFechoPonto();}
+ catch(err){toast("Não foi possível reabrir: "+(err.message||"erro"));}
+}
+function exportarFolhaPontoCsv(){
+ if(!folhaPontoAtual.length){toast("Não há dados para exportar.");return;}
+ const cab=["Colaborador","Matrícula","Departamento","Data","Entrada","Saída almoço","Regresso almoço","Saída","Total diário","Situação","Observações","Marcações originais ZKBio"];
+ const linhas=folhaPontoAtual.map(r=>[r.nome,r.matricula,r.departamento,formatarDataISO(r.data),r.entrada,r.saida_almoco,r.entrada_almoco,r.saida,totalDiaPonto(r),r.situacao,r.observacoes,r.originais.join(" | ")]);
+ const csv="\uFEFF"+[cab,...linhas].map(l=>l.map(escapeCsvPonto).join(";")).join("\r\n");
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="Folha_Ponto_"+document.getElementById("attendanceCloseMonth").value+".csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+document.getElementById("attendanceCloseRefresh")?.addEventListener("click",carregarFolhaFechoPonto);
+document.getElementById("attendanceCloseMonth")?.addEventListener("change",carregarFolhaFechoPonto);
+document.getElementById("attendanceAddDayButton")?.addEventListener("click",adicionarDiaFolha);
+document.getElementById("attendanceCloseButton")?.addEventListener("click",fecharMesPonto);
+document.getElementById("attendanceReopenButton")?.addEventListener("click",reabrirMesPonto);
+document.getElementById("attendanceExportCsv")?.addEventListener("click",exportarFolhaPontoCsv);
+document.getElementById("attendancePrint")?.addEventListener("click",()=>window.print());
 
 function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),4500)}
 document.getElementById("today").textContent=new Intl.DateTimeFormat("pt-PT",{dateStyle:"long"}).format(new Date());

@@ -1,0 +1,23 @@
+name: Validar JavaScript do RH
+on:
+  push:
+    branches:
+      - integracao-ponto-rh
+  pull_request:
+    branches:
+      - main
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter código
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verificar sintaxe JavaScript
+        run: node --check app.js
+      - name: Confirmar elementos da folha mensal
+        run: |
+          node -e "const fs=require('fs'); const h=fs.readFileSync('index.html','utf8'); const ids=['attendanceCloseMonth','attendanceCloseTableWrap','attendancePrintMonth','attendanceAddDayButton']; for (const id of ids) { if (!h.includes('id=\"'+id+'\"')) { console.error('Elemento em falta: '+id); process.exit(1); } }"
