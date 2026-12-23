@@ -23,12 +23,7 @@ function atualizarPontoRealtime(tipo){
   if(realtimePontoTimer)clearTimeout(realtimePontoTimer);
   realtimePontoTimer=setTimeout(()=>{
     if(!currentProfile)return;
-    if(tipo==="rh"){
-      if(["rh","superadmin"].includes(currentProfile.perfil)&&currentPage==="attendance")
-        carregarPedidosPontoRH();
-    }else if(currentPage==="attendance"){
-      carregarAjustePonto();
-    }
+    if(currentPage==="attendance")carregarAjustePonto();
   },350);
 }
 
