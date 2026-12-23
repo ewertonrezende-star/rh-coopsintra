@@ -136,6 +136,14 @@ def filter_transactions_to_window(rows, start_time, end_time):
 # Códigos de teste eliminados do ZKBio; nunca devem ser associados a colaboradores.
 CODIGOS_TESTE_IGNORADOS = {"99999", "999999", "10000"}
 
+# Lista oficial de colaboradores ativos confirmada pela Coopsintra.
+# Normalizada sem zeros à esquerda para corresponder ao emp_code do ZKBio.
+MATRICULAS_ATIVAS_ESPERADAS = {
+    "09", "10", "135", "151", "158", "167", "174", "177", "179", "182",
+    "185", "188", "190", "191", "192", "193", "195", "198", "199", "200",
+    "3", "42", "43", "53", "55", "60", "68", "96",
+}
+
 
 def excluir_codigos_teste(rows):
     ignorados = [
@@ -321,19 +329,41 @@ def main():
     normalized = list(unique.values())
 
     print(f"Total indicado pela API: {expected_count}; recebidos da API: {len(rows)} após filtro; únicos: {len(normalized)}")
-    if not args.apply:
-        print("MODO DE TESTE: nenhum dado foi escrito no Supabase. Execute novamente com --apply para gravar.")
-        return
 
+    # Validar sempre os colaboradores, também no modo de teste.
+    # Assim, --apply só é necessário para gravar, não para descobrir erros de associação.
     if normalized:
         print("A consultar colaboradores ativos no Supabase...")
         colaboradores = fetch_colaboradores(supabase_url, service_key)
-        print(f"Colaboradores ativos encontrados: {len(colaboradores)}")
+        print(f"Colaboradores ativos encontrados no Supabase: {len(colaboradores)}")
+
+        esperadas = {matricula.lstrip("0") or "0" for matricula in MATRICULAS_ATIVAS_ESPERADAS}
+        encontradas = set(colaboradores)
+        em_falta = sorted(esperadas - encontradas)
+        inesperadas = sorted(encontradas - esperadas)
+        if em_falta or inesperadas or len(colaboradores) != 28:
+            detalhes = []
+            if em_falta:
+                detalhes.append("em falta: " + ", ".join(em_falta))
+            if inesperadas:
+                detalhes.append("ativas não previstas: " + ", ".join(inesperadas))
+            raise RuntimeError(
+                "A lista de colaboradores ativos no Supabase não coincide com os 28 confirmados. "
+                + "; ".join(detalhes)
+                + ". Nenhuma marcação foi enviada."
+            )
+
         normalized = associar_colaboradores(normalized, colaboradores)
-        print("Todas as marcações foram associadas aos respetivos colaboradores.")
-        upsert_supabase(normalized, supabase_url, service_key, batch_size)
+        print(f"Marcações associadas com sucesso: {len(normalized)} / {len(normalized)}")
     else:
         print("Nenhuma marcação encontrada nos últimos 3 meses.")
+
+    if not args.apply:
+        print("MODO DE TESTE: validação concluída; nenhum dado foi escrito no Supabase.")
+        return
+
+    if normalized:
+        upsert_supabase(normalized, supabase_url, service_key, batch_size)
 
     print("Sincronização concluída com sucesso.")
 
