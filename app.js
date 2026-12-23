@@ -732,7 +732,7 @@ async function carregarAjustePonto(){
  const equipa=["rh","superadmin"].includes(currentProfile?.perfil);
  document.getElementById("attendanceRhPanel")?.classList.toggle("hidden",!equipa);
  await carregarFiltroColaboradoresPonto();
- await Promise.all([carregarMarcacoesPonto(),carregarPedidosPontoProprios(),equipa?carregarPedidosPontoRH():Promise.resolve()]);
+ await Promise.all([carregarMarcacoesPonto(),carregarPedidosPontoProprios(),equipa?carregarPedidosPontoRH():Promise.resolve(),equipa?carregarFolhaFechoPonto():Promise.resolve()]);
 }
 
 async function carregarMarcacoesPonto(){
@@ -868,6 +868,124 @@ document.getElementById("attendanceMonth")?.addEventListener("change",carregarMa
 document.getElementById("attendanceEmployee")?.addEventListener("change",carregarMarcacoesPonto);
 document.getElementById("attendanceRefresh")?.addEventListener("click",carregarAjustePonto);
 document.getElementById("attendanceRhRefresh")?.addEventListener("click",carregarPedidosPontoRH);
+
+
+/* Conferência, edição e fecho mensal — exclusivo RH */
+let folhaPontoAtual = [];
+let estadoFechoPonto = "aberto";
+function escapeCsvPonto(v){
+ const s=String(v??"");
+ return '"'+s.replace(/"/g,'""')+'"';
+}
+function formatarDataISO(d){
+ const x=new Date(d+"T00:00:00");
+ return Number.isNaN(x.getTime())?d:new Intl.DateTimeFormat("pt-PT").format(x);
+}
+async function carregarFolhaFechoPonto(){
+ if(!["rh","superadmin"].includes(currentProfile?.perfil))return;
+ const mesEl=document.getElementById("attendanceCloseMonth");
+ if(!mesEl)return;
+ if(!mesEl.value)mesEl.value=document.getElementById("attendanceMonth")?.value||mesAtualISO();
+ const mes=mesEl.value, inicio=mes+"-01";
+ const [ano,num]=mes.split("-").map(Number), fim=dataLocalISO(new Date(ano,num,0));
+ const wrap=document.getElementById("attendanceCloseTableWrap");
+ wrap.innerHTML='<div class="empty">A carregar folha mensal...</div>';
+ try{
+  const {data:colabs,error:ec}=await sb.from("rh_colaboradores").select("id,nome,matricula,departamento").eq("ativo",true).order("nome");
+  if(ec)throw ec;
+  const add=document.getElementById("attendanceAddEmployee");
+  if(add){const keep=add.value;add.innerHTML=(colabs||[]).map(c=>'<option value="'+escaparHTML(c.id)+'">'+escaparHTML(c.nome)+' · '+escaparHTML(c.matricula)+'</option>').join("");if(keep)add.value=keep;}
+  const lerPaginas=async tabela=>{
+   const out=[];for(let off=0;off<10000;off+=1000){
+    const {data,error}=await sb.from(tabela).select("*").gte("data",inicio).lte("data",fim).order("data").range(off,off+999);
+    if(error)throw error;out.push(...(data||[]));if(!data||data.length<1000)break;
+   }return out;
+  };
+  const [punches,edicoes,fechoRes]=await Promise.all([
+   (async()=>{const out=[];for(let off=0;off<10000;off+=1000){const {data,error}=await sb.from("rh_ponto_marcacoes").select("id,colaborador_id,punch_time,punch_state,punch_state_display,terminal_alias,terminal").gte("punch_time",inicio+"T00:00:00").lte("punch_time",fim+"T23:59:59").order("punch_time").range(off,off+999);if(error)throw error;out.push(...(data||[]));if(!data||data.length<1000)break;}return out;})(),
+   lerPaginas("rh_ponto_dias"),
+   sb.from("rh_ponto_fechamentos").select("*").eq("mes",inicio).maybeSingle()
+  ]);
+  if(fechoRes.error)throw fechoRes.error;
+  const grupos=new Map();
+  punches.forEach(p=>{const key=p.colaborador_id+"|"+String(p.punch_time).slice(0,10);if(!grupos.has(key))grupos.set(key,[]);grupos.get(key).push(p);});
+  const mapaEdicoes=new Map(edicoes.map(e=>[e.colaborador_id+"|"+e.data,e]));
+  edicoes.forEach(e=>{const key=e.colaborador_id+"|"+e.data;if(!grupos.has(key))grupos.set(key,[]);});
+  const mapaColabs=new Map((colabs||[]).map(c=>[c.id,c]));
+  folhaPontoAtual=[...grupos.entries()].map(([key,lista])=>{
+   const [cid,data]=key.split("|"), pessoa=mapaColabs.get(cid);if(!pessoa)return null;
+   lista.sort((a,b)=>String(a.punch_time).localeCompare(String(b.punch_time)));
+   const orig=[lista[0],lista[1],lista[2],lista[3]].map(x=>x?String(x.punch_time).slice(11,16):"");
+   const ed=mapaEdicoes.get(key);
+   return {colaborador_id:cid,nome:pessoa.nome,matricula:pessoa.matricula,departamento:pessoa.departamento,data,originais:lista.map(x=>String(x.punch_time).slice(11,19)),entrada:ed?.entrada?.slice(0,5)??orig[0],saida_almoco:ed?.saida_almoco?.slice(0,5)??orig[1],entrada_almoco:ed?.entrada_almoco?.slice(0,5)??orig[2],saida:ed?.saida?.slice(0,5)??orig[3],situacao:ed?.situacao||"presente",observacoes:ed?.observacoes||"",temEdicao:!!ed};
+  }).filter(Boolean).sort((a,b)=>a.nome.localeCompare(b.nome,"pt")||a.data.localeCompare(b.data));
+  const fecho=fechoRes.data;
+  estadoFechoPonto=fecho?.estado||"aberto";
+  const fechado=estadoFechoPonto==="fechado";
+  const status=document.getElementById("attendanceCloseStatus");
+  if(status){status.textContent=fechado?"Mês fechado":"Mês aberto";status.className="status-pill status-"+(fechado?"aprovado":"pendente");}
+  document.getElementById("attendanceCloseButton")?.classList.toggle("hidden",fechado);
+  document.getElementById("attendanceReopenButton")?.classList.toggle("hidden",!fechado);
+  const sum=document.getElementById("attendanceCloseSummary");
+  const pessoas=new Set(folhaPontoAtual.map(x=>x.colaborador_id));
+  if(sum)sum.innerHTML='<div class="attendance-stat"><strong>'+folhaPontoAtual.length+'</strong><span>Dias com registo</span></div><div class="attendance-stat"><strong>'+pessoas.size+'</strong><span>Colaboradores na folha</span></div><div class="attendance-stat"><strong>'+edicoes.length+'</strong><span>Dias conferidos / editados</span></div>';
+  if(!folhaPontoAtual.length){wrap.innerHTML='<div class="empty">Não existem marcações ou dias justificados neste mês. Pode adicionar um dia manualmente.</div>';return;}
+  wrap.innerHTML='<div class="attendance-table-scroll"><table class="attendance-close-table"><thead><tr><th>Colaborador</th><th>Data</th><th>Entrada</th><th>Saída almoço</th><th>Regresso</th><th>Saída</th><th>Situação</th><th>Observações</th><th>Registos ZKBio</th><th></th></tr></thead><tbody>'+
+   folhaPontoAtual.map((r,i)=>'<tr data-folha-row="'+i+'"><td><strong>'+escaparHTML(r.nome)+'</strong><small>'+escaparHTML(r.matricula)+' · '+escaparHTML(r.departamento)+'</small></td><td>'+formatarDataISO(r.data)+'</td>'+
+   ["entrada","saida_almoco","entrada_almoco","saida"].map(k=>'<td><input type="time" data-field="'+k+'" value="'+escaparHTML(r[k])+'" '+(fechado?"disabled":"")+'></td>').join("")+
+   '<td><select data-field="situacao" '+(fechado?"disabled":"")+'>'+[["presente","Presente"],["falta","Falta"],["ferias","Férias"],["baixa","Baixa"],["dispensa","Dispensa"],["folga","Folga"],["outro","Outro"]].map(([v,l])=>'<option value="'+v+'" '+(r.situacao===v?"selected":"")+'>'+l+'</option>').join("")+'</select></td>'+
+   '<td><input type="text" data-field="observacoes" maxlength="500" value="'+escaparHTML(r.observacoes)+'" '+(fechado?"disabled":"")+'></td>'+
+   '<td><small title="'+escaparHTML(r.originais.join(", "))+'">'+escaparHTML(r.originais.join(" · ")||"Sem marcações")+'</small></td>'+
+   '<td>'+(fechado?'<span class="attendance-readonly">Fechado</span>':'<button type="button" class="primary" data-save-folha="'+i+'">Guardar</button>')+'</td></tr>').join("")+
+   '</tbody></table></div>';
+  wrap.querySelectorAll("[data-save-folha]").forEach(b=>b.addEventListener("click",()=>guardarDiaFolha(Number(b.dataset.saveFolha),b)));
+ }catch(err){wrap.innerHTML='<div class="empty">Erro ao carregar folha: '+escaparHTML(err.message||"erro")+'</div>';toast("Falha na folha de ponto: "+(err.message||"erro"));}
+}
+async function guardarDiaFolha(i,btn){
+ if(estadoFechoPonto==="fechado"){toast("O mês está fechado. Reabra-o antes de editar.");return;}
+ const r=folhaPontoAtual[i],tr=btn.closest("tr");if(!r||!tr)return;
+ const valor=k=>tr.querySelector('[data-field="'+k+'"]')?.value||null;
+ const payload={colaborador_id:r.colaborador_id,data:r.data,entrada:valor("entrada"),saida_almoco:valor("saida_almoco"),entrada_almoco:valor("entrada_almoco"),saida:valor("saida"),situacao:valor("situacao")||"presente",observacoes:valor("observacoes"),atualizado_por:(await sb.auth.getUser()).data.user?.id||null};
+ btn.disabled=true;btn.textContent="A guardar...";
+ try{const {error}=await sb.from("rh_ponto_dias").upsert(payload,{onConflict:"colaborador_id,data"});if(error)throw error;toast("Dia guardado e alteração registada no histórico.");await carregarFolhaFechoPonto();}
+ catch(err){toast("Não foi possível guardar: "+(err.message||"erro"));btn.disabled=false;btn.textContent="Guardar";}
+}
+async function adicionarDiaFolha(){
+ if(estadoFechoPonto==="fechado"){toast("O mês está fechado. Reabra-o antes de adicionar dias.");return;}
+ const cid=document.getElementById("attendanceAddEmployee")?.value,data=document.getElementById("attendanceAddDate")?.value,situacao=document.getElementById("attendanceAddStatus")?.value||"falta",obs=document.getElementById("attendanceAddNote")?.value.trim()||null;
+ if(!cid||!data){toast("Selecione o colaborador e a data.");return;}
+ if(data.slice(0,7)!==document.getElementById("attendanceCloseMonth").value){toast("A data deve pertencer ao mês selecionado.");return;}
+ try{const {data:auth}=await sb.auth.getUser();const {error}=await sb.from("rh_ponto_dias").upsert({colaborador_id:cid,data,situacao,observacoes:obs,atualizado_por:auth.user?.id||null},{onConflict:"colaborador_id,data"});if(error)throw error;document.getElementById("attendanceAddNote").value="";toast("Dia adicionado à folha.");await carregarFolhaFechoPonto();}
+ catch(err){toast("Não foi possível adicionar o dia: "+(err.message||"erro"));}
+}
+async function fecharMesPonto(){
+ if(!confirm("Fechar o mês "+document.getElementById("attendanceCloseMonth").value+"? As edições ficarão bloqueadas até uma reabertura pelo RH."))return;
+ const mes=document.getElementById("attendanceCloseMonth").value+"-01";
+ try{const {data:auth}=await sb.auth.getUser();const {error}=await sb.from("rh_ponto_fechamentos").upsert({mes,estado:"fechado",fechado_por:auth.user?.id||null,fechado_em:new Date().toISOString(),reaberto_por:null,reaberto_em:null,motivo_reabertura:null},{onConflict:"mes"});if(error)throw error;toast("Mês fechado. As alterações estão bloqueadas.");await carregarFolhaFechoPonto();}
+ catch(err){toast("Não foi possível fechar o mês: "+(err.message||"erro"));}
+}
+async function reabrirMesPonto(){
+ const motivo=prompt("Indique o motivo da reabertura do mês:");
+ if(!motivo?.trim())return;
+ const mes=document.getElementById("attendanceCloseMonth").value+"-01";
+ try{const {data:auth}=await sb.auth.getUser();const {error}=await sb.from("rh_ponto_fechamentos").update({estado:"aberto",reaberto_por:auth.user?.id||null,reaberto_em:new Date().toISOString(),motivo_reabertura:motivo.trim()}).eq("mes",mes);if(error)throw error;toast("Mês reaberto. As alterações voltaram a estar disponíveis.");await carregarFolhaFechoPonto();}
+ catch(err){toast("Não foi possível reabrir: "+(err.message||"erro"));}
+}
+function exportarFolhaPontoCsv(){
+ if(!folhaPontoAtual.length){toast("Não há dados para exportar.");return;}
+ const cab=["Colaborador","Matrícula","Departamento","Data","Entrada","Saída almoço","Regresso almoço","Saída","Situação","Observações","Marcações originais ZKBio"];
+ const linhas=folhaPontoAtual.map(r=>[r.nome,r.matricula,r.departamento,formatarDataISO(r.data),r.entrada,r.saida_almoco,r.entrada_almoco,r.saida,r.situacao,r.observacoes,r.originais.join(" | ")]);
+ const csv="\uFEFF"+[cab,...linhas].map(l=>l.map(escapeCsvPonto).join(";")).join("\r\n");
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="Folha_Ponto_"+document.getElementById("attendanceCloseMonth").value+".csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+document.getElementById("attendanceCloseRefresh")?.addEventListener("click",carregarFolhaFechoPonto);
+document.getElementById("attendanceCloseMonth")?.addEventListener("change",carregarFolhaFechoPonto);
+document.getElementById("attendanceAddDayButton")?.addEventListener("click",adicionarDiaFolha);
+document.getElementById("attendanceCloseButton")?.addEventListener("click",fecharMesPonto);
+document.getElementById("attendanceReopenButton")?.addEventListener("click",reabrirMesPonto);
+document.getElementById("attendanceExportCsv")?.addEventListener("click",exportarFolhaPontoCsv);
+document.getElementById("attendancePrint")?.addEventListener("click",()=>window.print());
 
 function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),4500)}
 document.getElementById("today").textContent=new Intl.DateTimeFormat("pt-PT",{dateStyle:"long"}).format(new Date());
