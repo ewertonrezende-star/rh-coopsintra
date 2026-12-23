@@ -12,6 +12,7 @@ let currentPage="home";
 let currentProfile=null;
 let realtimePontoChannel=null;
 let realtimePontoTimer=null;
+let officeClockTimer=null;
 
 function pararRealtimePonto(){
   if(realtimePontoTimer)clearTimeout(realtimePontoTimer);
@@ -58,7 +59,7 @@ function mostrarAplicacao(perfil){
   document.getElementById("rhNav").classList.toggle("hidden",!equipaRH);
   const escritorio=String(perfil.departamento||"").toLowerCase().includes("escrit");
   document.getElementById("officePunchPanel")?.classList.toggle("hidden",!escritorio);
-  if(escritorio)carregarHorarioEscritorio();
+  if(escritorio){carregarHorarioEscritorio();iniciarRelogioEscritorio();}
   document.querySelector(".navlabel").textContent = equipaRH ? "PORTAL COOPSINTRA" : "ÁREA DO COLABORADOR";
   carregarPedidosRecentes();
 }
@@ -146,6 +147,7 @@ document.getElementById("loginForm").addEventListener("submit",async e=>{
 
 document.getElementById("logout").addEventListener("click",async()=>{
   pararRealtimePonto();
+  if(officeClockTimer){clearInterval(officeClockTimer);officeClockTimer=null;}
   currentProfile=null;
   await sb.auth.signOut();
   document.getElementById("app").classList.add("hidden");
@@ -945,21 +947,31 @@ async function guardarHorarioEscritorio(e){
  try{const {data:{user},error:userError}=await sb.auth.getUser();if(userError||!user)throw new Error("Sessão expirada.");const {error}=await sb.from("rh_ponto_horario_escritorio").upsert({id:true,entrada,saida_almoco:saidaAlmoco,entrada_almoco:entradaAlmoco,saida,atualizado_por:user.id,atualizado_em:new Date().toISOString()},{onConflict:"id"});if(error)throw error;feedback.textContent="Horário guardado com sucesso.";await carregarHorarioEscritorio();}
  catch(err){feedback.textContent="Não foi possível guardar: "+(err.message||"erro");}finally{btn.disabled=false;}
 }
+function iniciarRelogioEscritorio(){
+  const alvo=document.getElementById("officeClockTime");if(!alvo)return;
+  const atualizar=()=>{alvo.textContent=new Intl.DateTimeFormat("pt-PT",{hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(new Date());};
+  atualizar();if(officeClockTimer)clearInterval(officeClockTimer);officeClockTimer=setInterval(atualizar,1000);
+}
 async function atualizarBotoesBatidaDigital(){
- const area=document.getElementById("officePunchButtons");if(!area||!currentProfile?.id)return;const hoje=dataLocalISO(new Date());
- try{
-  const [{data:digital,error:ed},{data:zk,error:ez}]=await Promise.all([sb.from("rh_ponto_digitais").select("batida").eq("colaborador_id",currentProfile.id).eq("data_ponto",hoje),sb.from("rh_ponto_marcacoes").select("id,punch_time").eq("colaborador_id",currentProfile.id).gte("punch_time",hoje+"T00:00:00").lte("punch_time",hoje+"T23:59:59").order("punch_time",{ascending:true})]);
-  if(ed)throw ed;if(ez)throw ez;const usadas=new Set((digital||[]).map(x=>x.batida)),fisicas=[];
-  (zk||[]).forEach(x=>{const t=Date.parse(x.punch_time);if(!fisicas.length||t-Date.parse(fisicas[fisicas.length-1].punch_time)>60000)fisicas.push(x);});
-  const slots=["entrada","saida_almoco","entrada_almoco","saida"],total=fisicas.length+(digital||[]).length;
-  area.querySelectorAll("[data-office-punch]").forEach(b=>{const slot=b.dataset.officePunch,idx=slots.indexOf(slot),ocupada=usadas.has(slot)||idx!==total;const nome=b.dataset.label||b.textContent.replace(" · Feito","");b.dataset.label=nome;b.disabled=ocupada;b.textContent=ocupada?nome+(usadas.has(slot)?" · Feito":"") :nome;});
- }catch(err){area.querySelectorAll("button").forEach(b=>b.disabled=true);toast("Não foi possível consultar as marcações digitais: "+(err.message||"erro"));}
+  const area=document.getElementById("officePunchButtons");if(!area||!currentProfile?.id)return;const hoje=dataLocalISO(new Date());
+  try{
+   const [{data:digital,error:ed},{data:zk,error:ez}]=await Promise.all([sb.from("rh_ponto_digitais").select("batida,marcado_em").eq("colaborador_id",currentProfile.id).eq("data_ponto",hoje),sb.from("rh_ponto_marcacoes").select("id,punch_time").eq("colaborador_id",currentProfile.id).gte("punch_time",hoje+"T00:00:00").lte("punch_time",hoje+"T23:59:59").order("punch_time",{ascending:true})]);
+   if(ed)throw ed;if(ez)throw ez;const registos=new Map((digital||[]).map(x=>[x.batida,x])),fisicas=[];
+   (zk||[]).forEach(x=>{const t=Date.parse(x.punch_time);if(!fisicas.length||t-Date.parse(fisicas[fisicas.length-1].punch_time)>60000)fisicas.push(x);});
+   const slots=["entrada","saida_almoco","entrada_almoco","saida"],total=fisicas.length+(digital||[]).length;
+   area.querySelectorAll("[data-office-punch]").forEach(b=>{
+    const slot=b.dataset.officePunch,idx=slots.indexOf(slot),registo=registos.get(slot),ocupada=!!registo||idx!==total;
+    const hora=b.querySelector(".office-punch-time");if(hora)hora.textContent=registo?horaPonto(registo.marcado_em):"A aguardar";
+    b.disabled=ocupada;b.classList.toggle("is-done",!!registo);
+    b.setAttribute("aria-label",(b.querySelector(".office-punch-label")?.textContent||"Batida")+(registo?" registada às "+horaPonto(registo.marcado_em):""));
+   });
+  }catch(err){area.querySelectorAll("button").forEach(b=>b.disabled=true);toast("Não foi possível consultar as marcações digitais: "+(err.message||"erro"));}
 }
 async function registarBatidaDigital(slot,btn){
- if(!String(currentProfile?.departamento||"").toLowerCase().includes("escrit")){toast("A marcação digital está disponível apenas para o Escritório.");return;}
- if(!["entrada","saida_almoco","entrada_almoco","saida"].includes(slot))return;btn.disabled=true;
- try{const {error}=await sb.from("rh_ponto_digitais").insert({colaborador_id:currentProfile.id,data_ponto:dataLocalISO(new Date()),batida:slot,origem:"digital"});if(error)throw error;toast("Marcação digital registada.");await Promise.all([carregarMarcacoesPonto(),atualizarBotoesBatidaDigital()]);}
- catch(err){toast("Não foi possível registar a marcação: "+(err.message||"erro"));btn.disabled=false;}
+  if(!String(currentProfile?.departamento||"").toLowerCase().includes("escrit")){toast("A marcação digital está disponível apenas para o Escritório.");return;}
+  if(!["entrada","saida_almoco","entrada_almoco","saida"].includes(slot))return;btn.disabled=true;
+  try{const {error}=await sb.from("rh_ponto_digitais").insert({colaborador_id:currentProfile.id,data_ponto:dataLocalISO(new Date()),batida:slot,origem:"digital"});if(error)throw error;toast("Marcação digital registada às "+new Intl.DateTimeFormat("pt-PT",{hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(new Date())+".");await Promise.all([carregarMarcacoesPonto(),atualizarBotoesBatidaDigital()]);}
+  catch(err){toast("Não foi possível registar a marcação: "+(err.message||"erro"));btn.disabled=false;}
 }
 
 async function carregarPedidosPontoProprios(){
