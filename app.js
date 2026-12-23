@@ -155,7 +155,7 @@ document.getElementById("logout").addEventListener("click",async()=>{
 });
 document.getElementById("requestForm").addEventListener("submit",enviarPedido);
 
-document.getElementById("rhFilter").addEventListener("change",carregarPedidosRH);
+document.getElementById("rhFilter").addEventListener("change",()=>{carregarPedidosRH();carregarPedidosPontoRH();});
 async function carregarPedidosRH(){
  const alvo=document.getElementById("rhRequestsList");
  if(!alvo||!currentProfile||!["rh","superadmin"].includes(currentProfile.perfil))return;
@@ -792,10 +792,8 @@ async function carregarAjustePonto(){
  const mes=document.getElementById("attendanceMonth");
  if(!mes)return;
  if(!mes.value)mes.value=mesAtualISO();
- const equipa=["rh","superadmin"].includes(currentProfile?.perfil);
- document.getElementById("attendanceRhPanel")?.classList.toggle("hidden",!equipa);
  renderNavegacaoMesPonto();
- await Promise.all([carregarMarcacoesPonto(),carregarPedidosPontoProprios(),equipa?carregarPedidosPontoRH():Promise.resolve()]);
+ await carregarMarcacoesPonto();
 }
 async function carregarMarcacoesPonto(){
  const alvo=document.getElementById("attendanceList"),resumo=document.getElementById("attendanceSummary");
@@ -989,7 +987,7 @@ async function carregarPedidosPontoRH(){
   alvo.innerHTML=data.map(p=>{
    const pessoa=mapa.get(p.colaborador_id)||{};
    const acoes=p.estado==="pendente"?'<div class="attendance-rh-actions"><textarea rows="2" maxlength="1000" placeholder="Resposta (opcional)" data-rh-response="'+p.id+'"></textarea><button type="button" class="primary" data-rh-decision="aprovado" data-id="'+p.id+'">Aprovar acerto</button><button type="button" class="secondary" data-rh-decision="rejeitado" data-id="'+p.id+'">Rejeitar</button></div>':"";
-   return '<article class="attendance-request"><div><strong>'+escaparHTML(pessoa.nome||"Colaborador")+' · Matrícula '+escaparHTML(pessoa.matricula||"")+'</strong><p>'+dataPonto(p.data_marcacao)+' · '+escaparHTML(nomeBatidaPonto(p.batida||p.tipo_ajuste))+'</p><small>Hora registada: '+escaparHTML(p.hora_original||"—")+' · Hora pedida: <b>'+escaparHTML(p.hora_solicitada||"—")+'</b></small><p>'+escaparHTML(p.motivo)+'</p>'+acoes+'</div><span class="status-pill status-'+p.estado+'">'+estadoPonto(p.estado)+'</span></article>';
+   return '<article class="attendance-request"><div><strong>'+escaparHTML(pessoa.nome||"Colaborador")+' · Matrícula '+escaparHTML(pessoa.matricula||"")+'</strong><p>'+dataPonto(p.data_marcacao)+' · '+escaparHTML(nomeBatidaPonto(p.batida||p.tipo_ajuste))+'</p><small>Hora registada: '+escaparHTML(p.hora_original||"—")+' · Hora pedida: <b>'+escaparHTML(p.hora_pretendida||p.hora_solicitada||"—")+'</b></small><p>Justificação: '+escaparHTML(p.motivo)+'</p>'+(p.resposta_rh?'<p>Resposta RH: '+escaparHTML(p.resposta_rh)+'</p>':"")+acoes+'</div><span class="status-pill status-'+p.estado+'">'+estadoPonto(p.estado)+'</span></article>';
   }).join("");
   alvo.querySelectorAll("[data-rh-decision]").forEach(b=>b.addEventListener("click",()=>decidirAjustePonto(b.dataset.id,b.dataset.rhDecision)));
  }catch(err){alvo.innerHTML='<div class="empty">Erro ao consultar pedidos RH: '+escaparHTML(err.message||"erro")+'</div>';}
