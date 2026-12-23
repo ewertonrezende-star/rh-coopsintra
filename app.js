@@ -848,7 +848,6 @@ async function carregarMarcacoesPonto(){
    const diaSemana=new Intl.DateTimeFormat("pt-PT",{weekday:"short"}).format(new Date(ano,numero-1,diaNum));
    linhas.push({dia,slots,marcacoes,valores,diaSemana,aprovados,pendentes});
   }
-  }
   if(resumo)resumo.innerHTML=
    '<div class="attendance-stat"><strong>'+completos+'</strong><span>Dias com 4 batidas</span></div>'+
    '<div class="attendance-stat"><strong>'+semBatidas+'</strong><span>Dias sem marcações</span></div>'+
