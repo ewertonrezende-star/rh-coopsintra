@@ -59,13 +59,26 @@ as $$
 declare
   v_data date;
 begin
-  v_data := case when TG_OP = 'DELETE' then OLD.data else NEW.data end;
-  if exists (
-    select 1 from public.rh_ponto_fechamentos f
-    where f.mes = date_trunc('month', v_data)::date
-      and f.estado = 'fechado'
-  ) then
-    raise exception 'O ponto deste mês está fechado. O RH deve reabrir o mês antes de editar.';
+  if TG_OP = 'UPDATE' then
+    if exists (
+      select 1 from public.rh_ponto_fechamentos f
+      where f.estado = 'fechado'
+        and f.mes in (
+          date_trunc('month', OLD.data)::date,
+          date_trunc('month', NEW.data)::date
+        )
+    ) then
+      raise exception 'O ponto deste mês está fechado. O RH deve reabrir o mês antes de editar.';
+    end if;
+  else
+    v_data := case when TG_OP = 'DELETE' then OLD.data else NEW.data end;
+    if exists (
+      select 1 from public.rh_ponto_fechamentos f
+      where f.mes = date_trunc('month', v_data)::date
+        and f.estado = 'fechado'
+    ) then
+      raise exception 'O ponto deste mês está fechado. O RH deve reabrir o mês antes de editar.';
+    end if;
   end if;
   if TG_OP = 'DELETE' then return OLD; end if;
   NEW.atualizado_em := now();
