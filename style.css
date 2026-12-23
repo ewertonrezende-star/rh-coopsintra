@@ -830,3 +830,18 @@ body::after{z-index:-1!important}
 .rh-office-schedule-feedback{grid-column:1/-1;font-size:12px;color:#52735a}
 @media(max-width:700px){.office-schedule-summary,.office-punch-buttons{grid-template-columns:repeat(2,minmax(0,1fr))}.rh-office-schedule-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.office-punch-heading{display:block}.office-punch-origin{display:inline-block;margin-top:8px}}
+
+
+/* Marcação digital do Escritório: relógio visível e controlos compactos */
+.office-live-clock{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 10px;padding:8px 12px;border:1px solid rgba(255,255,255,.25);border-radius:10px;background:rgba(7,35,17,.18)}
+.office-live-clock span{font-size:11px;font-weight:650;opacity:.82}
+.office-live-clock strong{font-size:20px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.office-punch-buttons{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.office-punch-buttons button{display:flex;min-width:0;min-height:54px;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:7px 5px;border:1px solid rgba(255,255,255,.55);border-radius:10px;background:rgba(255,255,255,.97);box-shadow:0 2px 7px rgba(0,0,0,.08);transition:transform .15s ease,background .15s ease,border-color .15s ease}
+.office-punch-buttons button:not(:disabled):hover{transform:translateY(-1px);background:#f0f7f1;border-color:#a9c9b0}
+.office-punch-label{font-size:11px;line-height:1.2;font-weight:800;text-align:center}
+.office-punch-time{font-size:10px;line-height:1.1;font-weight:750;color:#63806b;font-variant-numeric:tabular-nums}
+.office-punch-buttons button.is-done{background:#eaf5ec;border-color:#9fc8a7;color:#1c6030}
+.office-punch-buttons button.is-done .office-punch-time{color:#176b35;font-size:12px}
+.office-punch-buttons button:disabled:not(.is-done){opacity:.58;box-shadow:none}
+@media(max-width:520px){.office-live-clock{margin:9px 0}.office-live-clock strong{font-size:18px}.office-punch-buttons{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.office-punch-buttons button{min-height:50px}.office-punch-label{font-size:10px}}
