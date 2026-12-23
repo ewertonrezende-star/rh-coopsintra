@@ -711,11 +711,22 @@ body::after{z-index:-1!important}
 .attendance-requests-section{margin-top:22px}
 .attendance-request{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:9px}
 .attendance-request>div{min-width:0;flex:1}.attendance-request p{margin:7px 0;font-size:13px;overflow-wrap:anywhere}
-.attendance-modal-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:rgba(12,30,19,.58)}
-.attendance-modal{width:min(100%,480px);max-height:90vh;overflow:auto;padding:22px;border:1px solid #dce6dd;border-radius:17px;background:#fff;color:#203b2a;box-shadow:0 18px 60px rgba(0,0,0,.25)}
-.attendance-modal h3{margin:0 0 7px}.attendance-modal>p{font-size:13px;color:#68776d;margin:0 0 16px}
-.attendance-modal .field{margin:12px 0}.attendance-modal input,.attendance-modal select,.attendance-modal textarea{width:100%;box-sizing:border-box}
-.attendance-modal-actions,.attendance-rh-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.attendance-modal-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:14px;background:rgba(12,30,19,.58);backdrop-filter:blur(3px)}
+.attendance-modal{position:relative;width:min(100%,390px);max-height:min(86vh,620px);overflow:auto;padding:20px;border:1px solid #dce6dd;border-radius:16px;background:#fff;color:#203b2a;box-shadow:0 18px 60px rgba(0,0,0,.25)}
+.attendance-modal-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:8px}
+.attendance-modal-kicker{display:block;margin-bottom:4px;font-size:9px;font-weight:800;letter-spacing:1.2px;color:#6b8a73}
+.attendance-modal h3{margin:0;font-size:19px;line-height:1.25;color:#204b2d}
+.attendance-modal-close{flex:0 0 32px;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:#f0f5f0;color:#315b3c;font-size:24px;line-height:1;cursor:pointer}
+.attendance-modal-close:hover{background:#e2eee4}
+.attendance-modal-context{font-size:12px;color:#68776d;margin:0 0 14px;padding:8px 10px;border-radius:8px;background:#f5f8f5}
+.attendance-modal .field{margin:10px 0}.attendance-modal label{display:block;margin-bottom:5px;font-size:12px;font-weight:700;color:#405849}
+.attendance-modal input,.attendance-modal select,.attendance-modal textarea{width:100%;box-sizing:border-box;padding:10px 11px;border:1px solid #d5e0d8;border-radius:8px;background:#fff;font:inherit;font-size:14px}
+.attendance-modal textarea{min-height:78px;resize:vertical}
+.attendance-modal .required-mark{color:#b64a42}
+.attendance-modal-feedback{min-height:0;margin-top:8px;color:#a33d35;font-size:12px;line-height:1.4}
+.attendance-modal-actions,.attendance-rh-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px}
+.attendance-modal-actions button{min-width:105px}
+@media(max-width:600px){.attendance-modal{width:min(100%,360px);padding:17px}.attendance-modal-actions button{flex:1}}
 .attendance-rh-actions textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid #d5e0d8;border-radius:8px}
 .attendance-request .status-pill{flex:0 0 auto}
 @media(max-width:600px){.attendance-request{display:block}.attendance-request>.status-pill{display:inline-block;margin-top:10px}.attendance-day-head{align-items:flex-start;flex-direction:column}.attendance-punch{align-items:flex-start;flex-direction:column}.attendance-punch button{width:100%}.attendance-toolbar .field,.attendance-toolbar>button{width:100%}.attendance-modal-actions button{flex:1}}

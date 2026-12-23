@@ -10,9 +10,39 @@ holiday:{title:"Pedido de férias",subtitle:"Indique as datas pretendidas. O ped
 };
 let currentPage="home";
 let currentProfile=null;
+let realtimePontoChannel=null;
+let realtimePontoTimer=null;
+
+function pararRealtimePonto(){
+  if(realtimePontoTimer)clearTimeout(realtimePontoTimer);
+  realtimePontoTimer=null;
+  if(realtimePontoChannel){sb.removeChannel(realtimePontoChannel);realtimePontoChannel=null;}
+}
+
+function atualizarPontoRealtime(tipo){
+  if(realtimePontoTimer)clearTimeout(realtimePontoTimer);
+  realtimePontoTimer=setTimeout(()=>{
+    if(!currentProfile)return;
+    if(currentPage==="attendance")carregarAjustePonto();
+  },350);
+}
+
+function configurarRealtimePonto(perfil){
+  pararRealtimePonto();
+  if(!perfil?.id)return;
+  const canal=sb.channel("rh-ponto-"+perfil.id+"-"+Date.now());
+  canal
+    .on("postgres_changes",{event:"*",schema:"public",table:"rh_ponto_marcacoes",filter:"colaborador_id=eq."+perfil.id},()=>atualizarPontoRealtime("proprio"))
+    .on("postgres_changes",{event:"*",schema:"public",table:"rh_ponto_pedidos",filter:"colaborador_id=eq."+perfil.id},()=>atualizarPontoRealtime("proprio"));
+  if(["rh","superadmin"].includes(perfil.perfil)){
+    canal.on("postgres_changes",{event:"*",schema:"public",table:"rh_ponto_pedidos"},()=>atualizarPontoRealtime("rh"));
+  }
+  realtimePontoChannel=canal.subscribe();
+}
 
 function mostrarAplicacao(perfil){
   currentProfile = perfil;
+  configurarRealtimePonto(perfil);
   const equipaRH = ["rh","superadmin"].includes(perfil.perfil);
   const areaFerias = equipaRH ? "Escritório, Lojas e Armazém" : (perfil.departamento === "Loja" ? "Lojas" : perfil.departamento === "Armazem" ? "Armazém" : "Escritório");
   document.getElementById("calendarTitle").textContent = "Calendário de férias — " + areaFerias;
@@ -110,6 +140,8 @@ document.getElementById("loginForm").addEventListener("submit",async e=>{
 });
 
 document.getElementById("logout").addEventListener("click",async()=>{
+  pararRealtimePonto();
+  currentProfile=null;
   await sb.auth.signOut();
   document.getElementById("app").classList.add("hidden");
   document.getElementById("login").classList.remove("hidden");
@@ -828,21 +860,48 @@ async function carregarMarcacoesPonto(){
 async function abrirPedidoAjustePonto(marcacaoId,data,hora,slot){
  const modal=document.createElement("div");
  modal.className="attendance-modal-backdrop";
- modal.innerHTML='<form class="attendance-modal"><h3>Pedir acerto de ponto</h3><p>'+dataPonto(data)+' · '+escaparHTML(nomeBatidaPonto(slot))+'</p><div class="field"><label>Hora correta</label><input type="time" name="hora_solicitada" required value="'+escaparHTML(hora||"")+'"></div><div class="field"><label>Justificação obrigatória</label><textarea name="motivo" rows="3" maxlength="1000" required placeholder="Explique o motivo do acerto"></textarea></div><div class="attendance-modal-actions"><button type="button" class="secondary" data-modal-close>Cancelar</button><button type="submit" class="primary">Enviar para RH</button></div></form>';
+ modal.setAttribute("role","presentation");
+ modal.innerHTML='<form class="attendance-modal" role="dialog" aria-modal="true" aria-labelledby="attendanceModalTitle"><div class="attendance-modal-header"><div><span class="attendance-modal-kicker">PONTO DIGITAL</span><h3 id="attendanceModalTitle">Pedir acerto</h3></div><button type="button" class="attendance-modal-close" aria-label="Fechar janela" title="Fechar" data-modal-close>×</button></div><p class="attendance-modal-context">'+dataPonto(data)+' · '+escaparHTML(nomeBatidaPonto(slot))+'</p><div class="field"><label>Hora correta</label><input type="time" name="hora_solicitada" required value="'+escaparHTML(hora||"")+'"></div><div class="field"><label>Justificação <span class="required-mark">*</span></label><textarea name="motivo" rows="3" maxlength="1000" required placeholder="Explique brevemente o motivo do acerto"></textarea></div><div class="attendance-modal-feedback" aria-live="polite"></div><div class="attendance-modal-actions"><button type="button" class="secondary" data-modal-close>Cancelar</button><button type="submit" class="primary">Enviar pedido</button></div></form>';
  document.body.appendChild(modal);
- modal.querySelector("[data-modal-close]").addEventListener("click",()=>modal.remove());
- modal.addEventListener("click",e=>{if(e.target===modal)modal.remove()});
- modal.querySelector("form").addEventListener("submit",async e=>{
+ const form=modal.querySelector("form");
+ const close=()=>{document.removeEventListener("keydown",fecharEsc);modal.remove();};
+ const fecharEsc=e=>{if(e.key==="Escape")close();};
+ modal.querySelectorAll("[data-modal-close]").forEach(b=>b.addEventListener("click",close));
+ modal.addEventListener("click",e=>{if(e.target===modal)close();});
+ document.addEventListener("keydown",fecharEsc);
+ form.querySelector('[name="hora_solicitada"]').focus();
+ form.addEventListener("submit",async e=>{
   e.preventDefault();
-  const f=e.currentTarget,d=new FormData(f),btn=f.querySelector('[type="submit"]');
-  const horaSolicitada=d.get("hora_solicitada"),motivo=String(d.get("motivo")||"").trim();
-  if(!horaSolicitada||!motivo){toast("Indique a hora correta e justifique o acerto.");return;}
+  const d=new FormData(form),btn=form.querySelector('[type="submit"]');
+  const horaSolicitada=String(d.get("hora_solicitada")||"").trim();
+  const motivo=String(d.get("motivo")||"").trim();
+  const feedback=form.querySelector(".attendance-modal-feedback");
+  if(!horaSolicitada||!motivo){feedback.textContent="Preencha a hora correta e a justificação.";return;}
+  if(!currentProfile?.id){feedback.textContent="A sessão expirou. Entre novamente na sua conta.";return;}
   btn.disabled=true;btn.textContent="A enviar...";
+  feedback.textContent="";
   try{
-   const {error}=await sb.from("rh_ponto_pedidos").insert({colaborador_id:currentProfile.id,marcacao_id:marcacaoId||null,data_ponto:data,data_marcacao:data,tipo_ajuste:(slot==="saida_almoco"||slot==="entrada_almoco"?"pausa":slot),batida:slot,hora_original:hora||null,hora_solicitada:horaSolicitada,motivo});
+   const tipoAjuste=(slot==="saida_almoco"||slot==="entrada_almoco")?"pausa":slot;
+   const {error}=await sb.from("rh_ponto_pedidos").insert({
+    colaborador_id:currentProfile.id,
+    marcacao_id:marcacaoId||null,
+    data_ponto:data,
+    data_marcacao:data,
+    tipo_ajuste:tipoAjuste,
+    batida:slot,
+    hora_original:hora||null,
+    hora_solicitada:horaSolicitada,
+    motivo
+   });
    if(error)throw error;
-   modal.remove();toast("Pedido enviado aos Recursos Humanos.");await Promise.all([carregarPedidosPontoProprios(),carregarMarcacoesPonto()]);
-  }catch(err){toast("Não foi possível enviar: "+(err.message||"erro"));btn.disabled=false;btn.textContent="Enviar para RH";}
+   close();
+   toast("Pedido enviado aos Recursos Humanos.");
+   await Promise.all([carregarPedidosPontoProprios(),carregarMarcacoesPonto()]);
+  }catch(err){
+   const detalhe=[err.message,err.details,err.hint].filter(Boolean).join(" — ");
+   feedback.textContent="Não foi possível enviar o pedido: "+(detalhe||"erro desconhecido");
+   btn.disabled=false;btn.textContent="Enviar pedido";
+  }
  });
 }
 async function carregarPedidosPontoProprios(){
