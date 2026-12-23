@@ -839,7 +839,7 @@ async function abrirPedidoAjustePonto(marcacaoId,data,hora,slot){
   if(!horaSolicitada||!motivo){toast("Indique a hora correta e justifique o acerto.");return;}
   btn.disabled=true;btn.textContent="A enviar...";
   try{
-   const {error}=await sb.from("rh_ponto_pedidos").insert({colaborador_id:currentProfile.id,marcacao_id:marcacaoId||null,data_marcacao:data,tipo_ajuste:(slot==="saida_almoco"||slot==="entrada_almoco"?"pausa":slot),batida:slot,hora_original:hora||null,hora_solicitada:horaSolicitada,motivo});
+   const {error}=await sb.from("rh_ponto_pedidos").insert({colaborador_id:currentProfile.id,marcacao_id:marcacaoId||null,data_ponto:data,data_marcacao:data,tipo_ajuste:(slot==="saida_almoco"||slot==="entrada_almoco"?"pausa":slot),batida:slot,hora_original:hora||null,hora_solicitada:horaSolicitada,motivo});
    if(error)throw error;
    modal.remove();toast("Pedido enviado aos Recursos Humanos.");await Promise.all([carregarPedidosPontoProprios(),carregarMarcacoesPonto()]);
   }catch(err){toast("Não foi possível enviar: "+(err.message||"erro"));btn.disabled=false;btn.textContent="Enviar para RH";}
