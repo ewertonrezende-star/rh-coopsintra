@@ -809,7 +809,7 @@ async function carregarMarcacoesPonto(){
    registos.push(...(data||[]));if(!data||data.length<1000)break;
   }
   const {data:pedidos,error:erroPedidos}=await sb.from("rh_ponto_pedidos")
-   .select("id,data_marcacao,tipo_ajuste,batida,hora_original,hora_solicitada,motivo,estado,criado_em")
+   .select("id,data_marcacao,marcacao_id,tipo_ajuste,batida,hora_original,hora_solicitada,hora_pretendida,motivo,estado,criado_em")
    .eq("colaborador_id",currentProfile.id).gte("data_marcacao",inicio).lte("data_marcacao",fim)
    .order("criado_em",{ascending:true});
   if(erroPedidos)throw erroPedidos;
@@ -827,16 +827,27 @@ async function carregarMarcacoesPonto(){
    const dia=mes+"-"+String(diaNum).padStart(2,"0"),lista=(porDia.get(dia)||[]).slice().sort((a,b)=>String(a.punch_time).localeCompare(String(b.punch_time)));
    const distintas=[];
    lista.forEach(p=>{const ultima=distintas[distintas.length-1];if(!ultima||Date.parse(p.punch_time)-Date.parse(ultima.punch_time)>60000)distintas.push(p);});
-   if(!lista.length)semBatidas++;
-   const slots=["entrada","saida_almoco","entrada_almoco","saida"];
-   const originais=slots.map((slot,i)=>distintas[i]||null);
-   const valores=slots.map((slot,i)=>{
-    const ajuste=aprovados.get(dia+"|"+slot);
-    return ajuste?.hora_solicitada?.slice(0,5)|| (originais[i]?horaPonto(originais[i].punch_time):"");
+   if(!lista.length&&!ajustes.some(p=>p.data_marcacao===dia&&p.estado==="aprovado"))semBatidas++;
+   // Um acerto aprovado passa a ser uma marca efetiva na sua hora real.
+   // Se corrigiu uma marca existente, substitui a original; se foi esquecimento,
+   // acrescenta a nova marca e ordena todas cronologicamente.
+   const efetivas=distintas.map(p=>({hora:horaPonto(p.punch_time),original:p,aprovado:null}));
+   ajustes.filter(p=>p.data_marcacao===dia&&p.estado==="aprovado").forEach(p=>{
+    if(p.marcacao_id){
+     const idx=efetivas.findIndex(m=>String(m.original?.id)===String(p.marcacao_id));
+     if(idx>=0)efetivas.splice(idx,1);
+    }
+    const horaAjustada=(p.hora_pretendida||p.hora_solicitada||"").slice(0,5);
+    if(horaAjustada)efetivas.push({hora:horaAjustada,original:null,aprovado:p});
    });
+   efetivas.sort((a,b)=>a.hora.localeCompare(b.hora));
+   const slots=["entrada","saida_almoco","entrada_almoco","saida"];
+   const marcacoes=slots.map((slot,i)=>efetivas[i]||null);
+   const valores=marcacoes.map(m=>m?.hora||"");
    if(valores.every(Boolean))completos++;
    const diaSemana=new Intl.DateTimeFormat("pt-PT",{weekday:"short"}).format(new Date(ano,numero-1,diaNum));
-   linhas.push({dia,slots,originais,valores,diaSemana,aprovados,pendentes});
+   linhas.push({dia,slots,marcacoes,valores,diaSemana,aprovados,pendentes});
+  }
   }
   if(resumo)resumo.innerHTML=
    '<div class="attendance-stat"><strong>'+completos+'</strong><span>Dias com 4 batidas</span></div>'+
@@ -845,9 +856,9 @@ async function carregarMarcacoesPonto(){
   alvo.innerHTML='<div class="attendance-table-wrap"><table class="attendance-digital-table"><thead><tr><th>Dia</th><th>Entrada</th><th>Saída almoço</th><th>Regresso</th><th>Saída</th></tr></thead><tbody>'+
    linhas.map(r=>'<tr class="'+(r.dia===dataLocalISO(new Date())?"today":"")+'"><td><strong>'+Number(r.dia.slice(8,10))+'</strong><small>'+escaparHTML(r.diaSemana)+'</small></td>'+
     r.slots.map((slot,i)=>{
-     const k=r.dia+"|"+slot,pending=r.pendentes.get(k),approved=r.aprovados.get(k),valor=r.valores[i];
+     const k=r.dia+"|"+slot,pending=r.pendentes.get(k),marcacao=r.marcacoes[i],approved=marcacao?.aprovado,valor=r.valores[i];
      const estado=pending?'<small class="attendance-cell-status pending">A aguardar RH</small>':approved?'<small class="attendance-cell-status approved">Acerto aprovado</small>':valor?'<small class="attendance-cell-status">ZKBio</small>':'<small class="attendance-cell-status missing">Por preencher</small>';
-     const botao=atual?'<button type="button" class="attendance-cell-edit" data-attendance-request="1" data-date="'+r.dia+'" data-slot="'+slot+'" data-time="'+escaparHTML(valor)+'" data-mark-id="'+escaparHTML(r.originais[i]?.id||"")+'" '+(pending?"disabled":"")+'>'+(pending?"Pendente":"Pedir acerto")+'</button>':'';
+     const botao=atual?'<button type="button" class="attendance-cell-edit" data-attendance-request="1" data-date="'+r.dia+'" data-slot="'+slot+'" data-time="'+escaparHTML(valor)+'" data-mark-id="'+escaparHTML(marcacao?.original?.id||"")+'" '+(pending?"disabled":"")+'>'+(pending?"Pendente":"Pedir acerto")+'</button>':'';
      return '<td><strong class="'+(!valor?"missing-time":"")+'">'+escaparHTML(valor||"—")+'</strong>'+estado+botao+'</td>';
     }).join("")+'</tr>').join("")+
    '</tbody></table></div><p class="attendance-footnote">'+(atual?"Pode pedir a correção de qualquer uma das quatro batidas. O RH analisa o pedido; a marcação original do ZKBio permanece guardada.":"Mês de consulta. Os pedidos de correção só podem ser enviados no mês vigente.")+'</p>';
