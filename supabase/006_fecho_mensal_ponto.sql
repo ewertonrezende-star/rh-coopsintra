@@ -149,6 +149,7 @@ create policy rh_ponto_auditoria_rh_select on public.rh_ponto_auditoria
 for select to authenticated using ((select public.rh_eh_equipa()));
 
 revoke all on public.rh_ponto_dias, public.rh_ponto_fechamentos, public.rh_ponto_auditoria from anon;
+revoke insert, update, delete on public.rh_ponto_auditoria from authenticated;
 grant select, insert, update, delete on public.rh_ponto_dias to authenticated;
 grant select, insert, update on public.rh_ponto_fechamentos to authenticated;
 grant select on public.rh_ponto_auditoria to authenticated;
