@@ -889,6 +889,8 @@ async function carregarFolhaFechoPonto(){
  if(!mesEl)return;
  if(!mesEl.value)mesEl.value=document.getElementById("attendanceMonth")?.value||mesAtualISO();
  const mes=mesEl.value, inicio=mes+"-01";
+ const printMes=document.getElementById("attendancePrintMonth");
+ if(printMes)printMes.textContent="COOPSINTRA · Folha mensal de assiduidade · "+mes.split("-").reverse().join("/");
  const [ano,num]=mes.split("-").map(Number), fim=dataLocalISO(new Date(ano,num,0));
  const wrap=document.getElementById("attendanceCloseTableWrap");
  wrap.innerHTML='<div class="empty">A carregar folha mensal...</div>';
@@ -975,13 +977,15 @@ async async function adicionarDiaFolha(){
  if(estadoFechoPonto==="fechado"){toast("O mês está fechado. Reabra-o antes de adicionar dias.");return;}
  const cid=document.getElementById("attendanceAddEmployee")?.value,data=document.getElementById("attendanceAddDate")?.value,situacao=document.getElementById("attendanceAddStatus")?.value||"falta",obs=document.getElementById("attendanceAddNote")?.value.trim()||null;
  if(!cid||!data){toast("Selecione o colaborador e a data.");return;}
+ if(folhaPontoAtual.some(r=>r.colaborador_id===cid&&r.data===data)){toast("Este colaborador já tem uma linha nesta data. Edite a linha existente para não substituir horários.");return;}
  if(data.slice(0,7)!==document.getElementById("attendanceCloseMonth").value){toast("A data deve pertencer ao mês selecionado.");return;}
  try{const {data:auth}=await sb.auth.getUser();const {error}=await sb.from("rh_ponto_dias").upsert({colaborador_id:cid,data,situacao,observacoes:obs,atualizado_por:auth.user?.id||null},{onConflict:"colaborador_id,data"});if(error)throw error;document.getElementById("attendanceAddNote").value="";toast("Dia adicionado à folha.");await carregarFolhaFechoPonto();}
  catch(err){toast("Não foi possível adicionar o dia: "+(err.message||"erro"));}
 }
 async function fecharMesPonto(){
  const incompletos=folhaPontoAtual.filter(r=>r.situacao==="presente"&&totalDiaPonto(r)==="—").length;
- if(!confirm("Fechar o mês "+document.getElementById("attendanceCloseMonth").value+"?"+(incompletos?" Existem "+incompletos+" dia(s) sem as quatro marcações completas ou com horários inconsistentes.":"")+" As edições ficarão bloqueadas até uma reabertura pelo RH."))return;
+ if(incompletos){toast("Não é possível fechar: existem "+incompletos+" dia(s) com horários incompletos ou fora de ordem. Corrija-os ou altere a situação antes do fecho.");return;}
+ if(!confirm("Fechar o mês "+document.getElementById("attendanceCloseMonth").value+"? As edições ficarão bloqueadas até uma reabertura pelo RH."))return;
  const mes=document.getElementById("attendanceCloseMonth").value+"-01";
  try{const {data:auth}=await sb.auth.getUser();const {error}=await sb.from("rh_ponto_fechamentos").upsert({mes,estado:"fechado",fechado_por:auth.user?.id||null,fechado_em:new Date().toISOString(),reaberto_por:null,reaberto_em:null,motivo_reabertura:null},{onConflict:"mes"});if(error)throw error;toast("Mês fechado. As alterações estão bloqueadas.");await carregarFolhaFechoPonto();}
  catch(err){toast("Não foi possível fechar o mês: "+(err.message||"erro"));}
