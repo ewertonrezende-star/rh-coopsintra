@@ -733,20 +733,20 @@ function mesAnteriorPonto(mes,delta){
  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
 }
 function renderNavegacaoMesPonto(){
- const nav=document.getElementById("attendanceMonthNav"),input=document.getElementById("attendanceMonth");
- if(!nav||!input)return;
+ const select=document.getElementById("attendanceMonthSelect"),input=document.getElementById("attendanceMonth");
+ if(!select||!input)return;
  const atual=mesAtualISO(),selecionado=input.value||atual;
- const titulo=document.getElementById("attendanceSelectedMonth");if(titulo){const [ta,tn]=selecionado.split("-").map(Number);titulo.textContent=new Intl.DateTimeFormat("pt-PT",{month:"long",year:"numeric"}).format(new Date(ta,tn-1,1));}
  const meses=Array.from({length:13},(_,i)=>mesAnteriorPonto(atual,-i));
- nav.innerHTML=meses.map(m=>{
-  const [a,n]=m.split("-").map(Number),nome=new Intl.DateTimeFormat("pt-PT",{month:"short",year:"numeric"}).format(new Date(a,n-1,1));
-  return '<button type="button" class="attendance-month-chip '+(m===selecionado?"active":"")+'" data-ponto-month="'+m+'">'+escaparHTML(nome)+'</button>';
+ select.innerHTML=meses.map(m=>{
+  const [a,n]=m.split("-").map(Number);
+  const nome=new Intl.DateTimeFormat("pt-PT",{month:"long",year:"numeric"}).format(new Date(a,n-1,1));
+  return '<option value="'+m+'">'+escaparHTML(nome)+(m===atual?" · Mês vigente":"")+'</option>';
  }).join("");
- nav.querySelectorAll("[data-ponto-month]").forEach(b=>b.addEventListener("click",()=>{
-  input.value=b.dataset.pontoMonth;renderNavegacaoMesPonto();carregarMarcacoesPonto();
- }));
- const ativo=nav.querySelector(".attendance-month-chip.active");
- if(ativo)ativo.scrollIntoView({block:"nearest",inline:"center"});
+ select.value=selecionado;
+ select.onchange=()=>{
+  input.value=select.value;
+  carregarMarcacoesPonto();
+ };
 }
 async function carregarAjustePonto(){
  const mes=document.getElementById("attendanceMonth");
