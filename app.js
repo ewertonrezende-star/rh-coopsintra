@@ -736,6 +736,7 @@ function renderNavegacaoMesPonto(){
  const nav=document.getElementById("attendanceMonthNav"),input=document.getElementById("attendanceMonth");
  if(!nav||!input)return;
  const atual=mesAtualISO(),selecionado=input.value||atual;
+ const titulo=document.getElementById("attendanceSelectedMonth");if(titulo){const [ta,tn]=selecionado.split("-").map(Number);titulo.textContent=new Intl.DateTimeFormat("pt-PT",{month:"long",year:"numeric"}).format(new Date(ta,tn-1,1));}
  const meses=Array.from({length:13},(_,i)=>mesAnteriorPonto(atual,-i));
  nav.innerHTML=meses.map(m=>{
   const [a,n]=m.split("-").map(Number),nome=new Intl.DateTimeFormat("pt-PT",{month:"short",year:"numeric"}).format(new Date(a,n-1,1));
@@ -776,7 +777,7 @@ async function carregarMarcacoesPonto(){
    registos.push(...(data||[]));if(!data||data.length<1000)break;
   }
   const {data:pedidos,error:erroPedidos}=await sb.from("rh_ponto_pedidos")
-   .select("id,data_marcacao,tipo_ajuste,hora_original,hora_solicitada,motivo,estado,criado_em")
+   .select("id,data_marcacao,tipo_ajuste,batida,hora_original,hora_solicitada,motivo,estado,criado_em")
    .eq("colaborador_id",currentProfile.id).gte("data_marcacao",inicio).lte("data_marcacao",fim)
    .order("criado_em",{ascending:true});
   if(erroPedidos)throw erroPedidos;
@@ -784,7 +785,7 @@ async function carregarMarcacoesPonto(){
   registos.forEach(r=>{const dia=String(r.punch_time).slice(0,10);if(!porDia.has(dia))porDia.set(dia,[]);porDia.get(dia).push(r);});
   const aprovados=new Map(),pendentes=new Map();
   ajustes.forEach(p=>{
-   const k=p.data_marcacao+"|"+p.tipo_ajuste;
+   const k=p.data_marcacao+"|"+(p.batida||p.tipo_ajuste);
    if(p.estado==="aprovado")aprovados.set(k,p);
    if(p.estado==="pendente")pendentes.set(k,p);
   });
@@ -838,7 +839,7 @@ async function abrirPedidoAjustePonto(marcacaoId,data,hora,slot){
   if(!horaSolicitada||!motivo){toast("Indique a hora correta e justifique o acerto.");return;}
   btn.disabled=true;btn.textContent="A enviar...";
   try{
-   const {error}=await sb.from("rh_ponto_pedidos").insert({colaborador_id:currentProfile.id,marcacao_id:marcacaoId||null,data_marcacao:data,tipo_ajuste:slot,hora_original:hora||null,hora_solicitada:horaSolicitada,motivo});
+   const {error}=await sb.from("rh_ponto_pedidos").insert({colaborador_id:currentProfile.id,marcacao_id:marcacaoId||null,data_marcacao:data,tipo_ajuste:(slot==="saida_almoco"||slot==="entrada_almoco"?"pausa":slot),batida:slot,hora_original:hora||null,hora_solicitada:horaSolicitada,motivo});
    if(error)throw error;
    modal.remove();toast("Pedido enviado aos Recursos Humanos.");await Promise.all([carregarPedidosPontoProprios(),carregarMarcacoesPonto()]);
   }catch(err){toast("Não foi possível enviar: "+(err.message||"erro"));btn.disabled=false;btn.textContent="Enviar para RH";}
@@ -850,7 +851,7 @@ async function carregarPedidosPontoProprios(){
  try{
   const {data,error}=await sb.from("rh_ponto_pedidos").select("id,data_marcacao,tipo_ajuste,hora_original,hora_solicitada,motivo,estado,resposta_rh,criado_em").eq("colaborador_id",currentProfile.id).order("criado_em",{ascending:false}).limit(100);
   if(error)throw error;
-  alvo.innerHTML=!data?.length?'<div class="empty">Ainda não existem pedidos de acerto.</div>':data.map(p=>'<article class="attendance-request"><div><strong>'+dataPonto(p.data_marcacao)+' · '+escaparHTML(nomeBatidaPonto(p.tipo_ajuste))+'</strong><p>'+escaparHTML(p.motivo)+'</p><small>Original: '+escaparHTML(p.hora_original||"—")+' · Solicitada: '+escaparHTML(p.hora_solicitada||"—")+'</small>'+(p.resposta_rh?'<p>Resposta RH: '+escaparHTML(p.resposta_rh)+'</p>':"")+'</div><span class="status-pill status-'+p.estado+'">'+estadoPonto(p.estado)+'</span></article>').join("");
+  alvo.innerHTML=!data?.length?'<div class="empty">Ainda não existem pedidos de acerto.</div>':data.map(p=>'<article class="attendance-request"><div><strong>'+dataPonto(p.data_marcacao)+' · '+escaparHTML(nomeBatidaPonto(p.batida||p.tipo_ajuste))+'</strong><p>'+escaparHTML(p.motivo)+'</p><small>Original: '+escaparHTML(p.hora_original||"—")+' · Solicitada: '+escaparHTML(p.hora_solicitada||"—")+'</small>'+(p.resposta_rh?'<p>Resposta RH: '+escaparHTML(p.resposta_rh)+'</p>':"")+'</div><span class="status-pill status-'+p.estado+'">'+estadoPonto(p.estado)+'</span></article>').join("");
  }catch(err){alvo.innerHTML='<div class="empty">Erro ao consultar pedidos: '+escaparHTML(err.message||"erro")+'</div>';}
 }
 async function carregarPedidosPontoRH(){
