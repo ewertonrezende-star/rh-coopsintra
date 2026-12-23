@@ -748,17 +748,25 @@ async function carregarMarcacoesPonto(){
  alvo.innerHTML='<div class="empty">A carregar marcações...</div>';
  if(resumo)resumo.innerHTML="";
  try{
-  let q=sb.from("rh_ponto_marcacoes")
-   .select("id,colaborador_id,emp_code,punch_time,punch_state,punch_state_display,verify_type,verify_type_display,terminal,terminal_alias")
-   .gte("punch_time",inicio+"T00:00:00")
-   .lte("punch_time",fim+"T23:59:59")
-   .order("punch_time",{ascending:true})
-   .limit(10000);
-  if(!equipa)q=q.eq("colaborador_id",currentProfile.id);
-  else if(colaboradorSelecionado)q=q.eq("colaborador_id",colaboradorSelecionado);
-  const {data,error}=await q;
-  if(error)throw error;
-  const registos=data||[];
+  const obterPagina=async(de,ate)=>{
+   let q=sb.from("rh_ponto_marcacoes")
+    .select("id,colaborador_id,emp_code,punch_time,punch_state,punch_state_display,verify_type,verify_type_display,terminal,terminal_alias")
+    .gte("punch_time",inicio+"T00:00:00")
+    .lte("punch_time",fim+"T23:59:59")
+    .order("punch_time",{ascending:true})
+    .order("id",{ascending:true})
+    .range(de,ate);
+   if(!equipa)q=q.eq("colaborador_id",currentProfile.id);
+   else if(colaboradorSelecionado)q=q.eq("colaborador_id",colaboradorSelecionado);
+   return q;
+  };
+  const registos=[];
+  for(let offset=0;offset<10000;offset+=1000){
+   const {data,error}=await obterPagina(offset,offset+999);
+   if(error)throw error;
+   registos.push(...(data||[]));
+   if(!data||data.length<1000)break;
+  }
   if(!registos.length){
    if(resumo)resumo.innerHTML='<div class="attendance-stat"><strong>0</strong><span>Marcações no período</span></div>';
    alvo.innerHTML='<div class="empty">Não existem marcações importadas para este mês ou para o colaborador selecionado.</div>';
