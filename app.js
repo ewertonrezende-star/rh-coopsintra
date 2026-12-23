@@ -974,7 +974,7 @@ async function guardarDiaFolha(i,btn){
  try{const {error}=await sb.from("rh_ponto_dias").upsert(payload,{onConflict:"colaborador_id,data"});if(error)throw error;toast("Dia guardado e alteração registada no histórico.");await carregarFolhaFechoPonto();}
  catch(err){toast("Não foi possível guardar: "+(err.message||"erro"));btn.disabled=false;btn.textContent="Guardar";}
 }
-async async function adicionarDiaFolha(){
+async function adicionarDiaFolha(){
  if(estadoFechoPonto==="fechado"){toast("O mês está fechado. Reabra-o antes de adicionar dias.");return;}
  const cid=document.getElementById("attendanceAddEmployee")?.value,data=document.getElementById("attendanceAddDate")?.value,situacao=document.getElementById("attendanceAddStatus")?.value||"falta",obs=document.getElementById("attendanceAddNote")?.value.trim()||null;
  if(!cid||!data){toast("Selecione o colaborador e a data.");return;}
