@@ -873,8 +873,8 @@ document.getElementById("attendanceRhRefresh")?.addEventListener("click",carrega
 /* Conferência, edição e fecho mensal — exclusivo RH */
 let folhaPontoAtual = [];
 let estadoFechoPonto = "aberto";
-function minutosPonto(v){if(!v)return null;const p=v.split(":").map(Number);return p.length>=2?p[0]*60+p[1]:null;}
-function totalDiaPonto(r){if(r.situacao!=="presente")return "—";const a=minutosPonto(r.entrada),b=minutosPonto(r.saida_almoco),c=minutosPonto(r.entrada_almoco),d=minutosPonto(r.saida);if([a,b,c,d].some(x=>x===null)||b<a||d<c)return "—";const total=(b-a)+(d-c);return String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");}
+function minutosPonto(v){if(!v)return null;const p=v.split(":").map(Number);return p.length>=2&&p.every(Number.isFinite)?p[0]*60+p[1]:null;}
+function totalDiaPonto(r){if(r.situacao!=="presente")return "—";const a=minutosPonto(r.entrada),b=minutosPonto(r.saida_almoco),c=minutosPonto(r.entrada_almoco),d=minutosPonto(r.saida);if([a,b,c,d].some(x=>x===null)||!(a<=b&&b<=c&&c<=d))return "—";const total=(b-a)+(d-c);return String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");}
 function escapeCsvPonto(v){
  const s=String(v??"");
  return '"'+s.replace(/"/g,'""')+'"';
@@ -943,6 +943,15 @@ async function carregarFolhaFechoPonto(){
    '<td><small title="'+escaparHTML(r.originais.join(", "))+'">'+escaparHTML(r.originais.join(" · ")||"Sem marcações")+'</small></td>'+
    '<td>'+(fechado?'<span class="attendance-readonly">Fechado</span>':'<button type="button" class="primary" data-save-folha="'+i+'">Guardar</button>')+'</td></tr>').join("")+
    '</tbody></table></div>';
+  wrap.querySelectorAll("[data-folha-row]").forEach(tr=>{
+   const atualizarTotal=()=>{
+    const valor=k=>tr.querySelector('[data-field="'+k+'"]')?.value||"";
+    const resumo={situacao:valor("situacao"),entrada:valor("entrada"),saida_almoco:valor("saida_almoco"),entrada_almoco:valor("entrada_almoco"),saida:valor("saida")};
+    const celula=tr.querySelector("td:nth-child(7) strong");
+    if(celula)celula.textContent=totalDiaPonto(resumo);
+   };
+   tr.querySelectorAll('input[type="time"],select[data-field="situacao"]').forEach(el=>el.addEventListener("change",atualizarTotal));
+  });
   wrap.querySelectorAll("[data-save-folha]").forEach(b=>b.addEventListener("click",()=>guardarDiaFolha(Number(b.dataset.saveFolha),b)));
  }catch(err){wrap.innerHTML='<div class="empty">Erro ao carregar folha: '+escaparHTML(err.message||"erro")+'</div>';toast("Falha na folha de ponto: "+(err.message||"erro"));}
 }
@@ -950,12 +959,19 @@ async function guardarDiaFolha(i,btn){
  if(estadoFechoPonto==="fechado"){toast("O mês está fechado. Reabra-o antes de editar.");return;}
  const r=folhaPontoAtual[i],tr=btn.closest("tr");if(!r||!tr)return;
  const valor=k=>tr.querySelector('[data-field="'+k+'"]')?.value||null;
- const payload={colaborador_id:r.colaborador_id,data:r.data,entrada:valor("entrada"),saida_almoco:valor("saida_almoco"),entrada_almoco:valor("entrada_almoco"),saida:valor("saida"),situacao:valor("situacao")||"presente",observacoes:valor("observacoes"),atualizado_por:(await sb.auth.getUser()).data.user?.id||null};
+ const horarios=[valor("entrada"),valor("saida_almoco"),valor("entrada_almoco"),valor("saida")];
+ if(horarios.every(Boolean)){
+  const mins=horarios.map(minutosPonto);
+  if(mins.some(x=>x===null)||!(mins[0]<=mins[1]&&mins[1]<=mins[2]&&mins[2]<=mins[3])){
+   toast("Os horários devem respeitar a ordem: entrada, saída para almoço, regresso e saída final.");return;
+  }
+ }
+ const payload={colaborador_id:r.colaborador_id,data:r.data,entrada:horarios[0],saida_almoco:horarios[1],entrada_almoco:horarios[2],saida:horarios[3],situacao:valor("situacao")||"presente",observacoes:valor("observacoes"),atualizado_por:(await sb.auth.getUser()).data.user?.id||null};
  btn.disabled=true;btn.textContent="A guardar...";
  try{const {error}=await sb.from("rh_ponto_dias").upsert(payload,{onConflict:"colaborador_id,data"});if(error)throw error;toast("Dia guardado e alteração registada no histórico.");await carregarFolhaFechoPonto();}
  catch(err){toast("Não foi possível guardar: "+(err.message||"erro"));btn.disabled=false;btn.textContent="Guardar";}
 }
-async function adicionarDiaFolha(){
+async async function adicionarDiaFolha(){
  if(estadoFechoPonto==="fechado"){toast("O mês está fechado. Reabra-o antes de adicionar dias.");return;}
  const cid=document.getElementById("attendanceAddEmployee")?.value,data=document.getElementById("attendanceAddDate")?.value,situacao=document.getElementById("attendanceAddStatus")?.value||"falta",obs=document.getElementById("attendanceAddNote")?.value.trim()||null;
  if(!cid||!data){toast("Selecione o colaborador e a data.");return;}
