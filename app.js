@@ -917,7 +917,9 @@ async function carregarFolhaFechoPonto(){
   folhaPontoAtual=[...grupos.entries()].map(([key,lista])=>{
    const [cid,data]=key.split("|"), pessoa=mapaColabs.get(cid);if(!pessoa)return null;
    lista.sort((a,b)=>String(a.punch_time).localeCompare(String(b.punch_time)));
-   const orig=[lista[0],lista[1],lista[2],lista[3]].map(x=>x?String(x.punch_time).slice(11,16):"");
+   const distintas=[];
+   lista.forEach(p=>{const ultima=distintas[distintas.length-1];if(!ultima||Date.parse(p.punch_time)-Date.parse(ultima.punch_time)>60000)distintas.push(p);});
+   const orig=[distintas[0],distintas[1],distintas[2],distintas[3]].map(x=>x?String(x.punch_time).slice(11,16):"");
    const ed=mapaEdicoes.get(key);
    return {colaborador_id:cid,nome:pessoa.nome,matricula:pessoa.matricula,departamento:pessoa.departamento,data,originais:lista.map(x=>String(x.punch_time).slice(11,19)),entrada:ed?.entrada?.slice(0,5)??orig[0],saida_almoco:ed?.saida_almoco?.slice(0,5)??orig[1],entrada_almoco:ed?.entrada_almoco?.slice(0,5)??orig[2],saida:ed?.saida?.slice(0,5)??orig[3],situacao:ed?.situacao||"presente",observacoes:ed?.observacoes||"",temEdicao:!!ed};
   }).filter(Boolean).sort((a,b)=>a.nome.localeCompare(b.nome,"pt")||a.data.localeCompare(b.data));
