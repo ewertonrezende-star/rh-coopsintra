@@ -85,8 +85,10 @@
         <div class="heading"><div><div class="eyebrow">REGISTO DE PRESENÇAS</div><h1>Ajuste de Ponto</h1><p>Consulte as suas marcações e solicite correções quando necessário.</p></div></div>
         <div class="attendance-toolbar">
           <div class="field"><label for="attendanceMonth">Mês de consulta</label><input id="attendanceMonth" type="month"></div>
+          <div class="field hidden" id="attendanceEmployeeWrap"><label for="attendanceEmployee">Colaborador</label><select id="attendanceEmployee"><option value="">Todos os colaboradores</option></select></div>
           <button type="button" class="secondary" id="attendanceRefresh">Atualizar marcações</button>
         </div>
+        <div id="attendanceSummary" class="attendance-summary" aria-live="polite"></div>
         <div class="notice">Pode solicitar ajustes apenas para o mês atual. Os meses anteriores ficam disponíveis para consulta. As marcações originais do ZKBio não são alteradas.</div>
         <div id="attendanceList" class="attendance-list"><div class="empty">A carregar marcações...</div></div>
         <div class="section attendance-requests-section">
