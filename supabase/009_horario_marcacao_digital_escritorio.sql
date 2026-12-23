@@ -93,3 +93,6 @@ BEGIN
     END IF;
   END IF;
 END $$;
+
+GRANT SELECT, INSERT, UPDATE ON public.rh_ponto_horario_escritorio TO authenticated;
+GRANT SELECT, INSERT ON public.rh_ponto_digitais TO authenticated;
