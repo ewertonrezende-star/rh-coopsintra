@@ -933,9 +933,19 @@ async function carregarHorarioEscritorio(){
  if(!resumo&&!form)return;
  try{
   const {data,error}=await sb.from("rh_ponto_horario_escritorio").select("entrada,saida_almoco,entrada_almoco,saida").eq("id",true).maybeSingle();
-  if(error)throw error;const h=data||null;
-  if(resumo)resumo.innerHTML=h?'<div><span>Entrada</span><strong>'+escaparHTML(String(h.entrada).slice(0,5))+'</strong></div><div><span>Saída almoço</span><strong>'+escaparHTML(String(h.saida_almoco).slice(0,5))+'</strong></div><div><span>Regresso</span><strong>'+escaparHTML(String(h.entrada_almoco).slice(0,5))+'</strong></div><div><span>Saída</span><strong>'+escaparHTML(String(h.saida).slice(0,5))+'</strong></div>':'<p>O horário do Escritório ainda não foi configurado pelos Recursos Humanos.</p>';
-  if(form&&h){document.getElementById("rhOfficeEntrada").value=String(h.entrada).slice(0,5);document.getElementById("rhOfficeSaidaAlmoco").value=String(h.saida_almoco).slice(0,5);document.getElementById("rhOfficeEntradaAlmoco").value=String(h.entrada_almoco).slice(0,5);document.getElementById("rhOfficeSaida").value=String(h.saida).slice(0,5);}
+  if(error)throw error;
+  const horarioBase=data||{entrada:"09:00",saida_almoco:"13:00",entrada_almoco:"14:00",saida:"18:00"};
+  const matricula=String(currentProfile?.matricula||"").replace(/^0+/,"");
+  const horarioEspecial=["10","55","96"].includes(matricula)
+   ?{entrada:"09:00",saida_almoco:"12:30",entrada_almoco:"14:00",saida:"18:00"}
+   :horarioBase;
+  if(resumo)resumo.innerHTML='<div><span>Entrada</span><strong>'+escaparHTML(String(horarioEspecial.entrada).slice(0,5))+'</strong></div><div><span>Saída almoço</span><strong>'+escaparHTML(String(horarioEspecial.saida_almoco).slice(0,5))+'</strong></div><div><span>Regresso</span><strong>'+escaparHTML(String(horarioEspecial.entrada_almoco).slice(0,5))+'</strong></div><div><span>Saída</span><strong>'+escaparHTML(String(horarioEspecial.saida).slice(0,5))+'</strong></div>';
+  if(form){
+   document.getElementById("rhOfficeEntrada").value=String(horarioBase.entrada).slice(0,5);
+   document.getElementById("rhOfficeSaidaAlmoco").value=String(horarioBase.saida_almoco).slice(0,5);
+   document.getElementById("rhOfficeEntradaAlmoco").value=String(horarioBase.entrada_almoco).slice(0,5);
+   document.getElementById("rhOfficeSaida").value=String(horarioBase.saida).slice(0,5);
+  }
  }catch(err){if(resumo)resumo.innerHTML='<p>Não foi possível carregar o horário. Confirme se a atualização SQL do Ponto Digital foi aplicada.</p>';const f=document.getElementById("rhOfficeScheduleFeedback");if(f)f.textContent=err.message||"Erro ao consultar horário.";}
 }
 async function guardarHorarioEscritorio(e){
