@@ -797,7 +797,7 @@ async function carregarMarcacoesPonto(){
     const terminal=r.terminal_alias||r.terminal||"";
     const estado=descricaoEstadoPonto(r);
     return '<div class="attendance-punch"><div><strong>'+horaPonto(r.punch_time)+'</strong>'+identificacao+'<small>'+escaparHTML(estado)+(terminal?' · '+escaparHTML(terminal):"")+'</small></div>'+
-     (atual?'<button type="button" class="secondary" data-attendance-request="'+escaparHTML(r.id)+'" data-date="'+dia+'" data-time="'+horaPonto(r.punch_time)+'">Solicitar ajuste</button>':'<span class="attendance-readonly">Consulta</span>')+'</div>';
+     (atual&&!equipa?'<button type="button" class="secondary" data-attendance-request="'+escaparHTML(r.id)+'" data-date="'+dia+'" data-time="'+horaPonto(r.punch_time)+'">Solicitar ajuste</button>':'<span class="attendance-readonly">'+(equipa?'Registo original':'Consulta')+'</span>')+'</div>';
    }).join("")+'</div></article>'
   ).join("");
   alvo.querySelectorAll("[data-attendance-request]").forEach(b=>b.addEventListener("click",()=>abrirPedidoAjustePonto(b.dataset.attendanceRequest,b.dataset.date,b.dataset.time)));
