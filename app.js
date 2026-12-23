@@ -849,7 +849,7 @@ async function carregarPedidosPontoProprios(){
  const alvo=document.getElementById("attendanceOwnRequests");
  if(!alvo||!currentProfile)return;
  try{
-  const {data,error}=await sb.from("rh_ponto_pedidos").select("id,data_marcacao,tipo_ajuste,hora_original,hora_solicitada,motivo,estado,resposta_rh,criado_em").eq("colaborador_id",currentProfile.id).order("criado_em",{ascending:false}).limit(100);
+  const {data,error}=await sb.from("rh_ponto_pedidos").select("id,data_marcacao,tipo_ajuste,batida,hora_original,hora_solicitada,motivo,estado,resposta_rh,criado_em").eq("colaborador_id",currentProfile.id).order("criado_em",{ascending:false}).limit(100);
   if(error)throw error;
   alvo.innerHTML=!data?.length?'<div class="empty">Ainda não existem pedidos de acerto.</div>':data.map(p=>'<article class="attendance-request"><div><strong>'+dataPonto(p.data_marcacao)+' · '+escaparHTML(nomeBatidaPonto(p.batida||p.tipo_ajuste))+'</strong><p>'+escaparHTML(p.motivo)+'</p><small>Original: '+escaparHTML(p.hora_original||"—")+' · Solicitada: '+escaparHTML(p.hora_solicitada||"—")+'</small>'+(p.resposta_rh?'<p>Resposta RH: '+escaparHTML(p.resposta_rh)+'</p>':"")+'</div><span class="status-pill status-'+p.estado+'">'+estadoPonto(p.estado)+'</span></article>').join("");
  }catch(err){alvo.innerHTML='<div class="empty">Erro ao consultar pedidos: '+escaparHTML(err.message||"erro")+'</div>';}
@@ -858,7 +858,7 @@ async function carregarPedidosPontoRH(){
  const alvo=document.getElementById("attendanceRhRequests");
  if(!alvo||!["rh","superadmin"].includes(currentProfile?.perfil))return;
  try{
-  const {data,error}=await sb.from("rh_ponto_pedidos").select("id,colaborador_id,data_marcacao,tipo_ajuste,hora_original,hora_solicitada,motivo,estado,criado_em").order("criado_em",{ascending:false}).limit(200);
+  const {data,error}=await sb.from("rh_ponto_pedidos").select("id,colaborador_id,data_marcacao,tipo_ajuste,batida,hora_original,hora_solicitada,motivo,estado,criado_em").order("criado_em",{ascending:false}).limit(200);
   if(error)throw error;
   if(!data?.length){alvo.innerHTML='<div class="empty">Não existem pedidos de acerto.</div>';return;}
   const ids=[...new Set(data.map(p=>p.colaborador_id))];
@@ -868,7 +868,7 @@ async function carregarPedidosPontoRH(){
   alvo.innerHTML=data.map(p=>{
    const pessoa=mapa.get(p.colaborador_id)||{};
    const acoes=p.estado==="pendente"?'<div class="attendance-rh-actions"><textarea rows="2" maxlength="1000" placeholder="Resposta (opcional)" data-rh-response="'+p.id+'"></textarea><button type="button" class="primary" data-rh-decision="aprovado" data-id="'+p.id+'">Aprovar acerto</button><button type="button" class="secondary" data-rh-decision="rejeitado" data-id="'+p.id+'">Rejeitar</button></div>':"";
-   return '<article class="attendance-request"><div><strong>'+escaparHTML(pessoa.nome||"Colaborador")+' · Matrícula '+escaparHTML(pessoa.matricula||"")+'</strong><p>'+dataPonto(p.data_marcacao)+' · '+escaparHTML(nomeBatidaPonto(p.tipo_ajuste))+'</p><small>Hora registada: '+escaparHTML(p.hora_original||"—")+' · Hora pedida: <b>'+escaparHTML(p.hora_solicitada||"—")+'</b></small><p>'+escaparHTML(p.motivo)+'</p>'+acoes+'</div><span class="status-pill status-'+p.estado+'">'+estadoPonto(p.estado)+'</span></article>';
+   return '<article class="attendance-request"><div><strong>'+escaparHTML(pessoa.nome||"Colaborador")+' · Matrícula '+escaparHTML(pessoa.matricula||"")+'</strong><p>'+dataPonto(p.data_marcacao)+' · '+escaparHTML(nomeBatidaPonto(p.batida||p.tipo_ajuste))+'</p><small>Hora registada: '+escaparHTML(p.hora_original||"—")+' · Hora pedida: <b>'+escaparHTML(p.hora_solicitada||"—")+'</b></small><p>'+escaparHTML(p.motivo)+'</p>'+acoes+'</div><span class="status-pill status-'+p.estado+'">'+estadoPonto(p.estado)+'</span></article>';
   }).join("");
   alvo.querySelectorAll("[data-rh-decision]").forEach(b=>b.addEventListener("click",()=>decidirAjustePonto(b.dataset.id,b.dataset.rhDecision)));
  }catch(err){alvo.innerHTML='<div class="empty">Erro ao consultar pedidos RH: '+escaparHTML(err.message||"erro")+'</div>';}
