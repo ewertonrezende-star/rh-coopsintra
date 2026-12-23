@@ -158,18 +158,15 @@ def excluir_codigos_teste(rows):
     ]
 
 
-def to_supabase_timestamp(value):
+def to_supabase_local_timestamp(value):
     if not value:
         return None
-    if isinstance(value, str):
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    else:
-        return value
-    # A API ZKBio devolve frequentemente hora local sem offset.
-    # Nesse caso, assume-se o fuso horário local do computador sincronizador.
-    if parsed.tzinfo is None:
-        parsed = parsed.astimezone()
-    return parsed.isoformat()
+    parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    # As colunas punch_time e upload_time no Supabase são timestamp without time zone.
+    # Guardamos a hora local apresentada pelo ZKBio, sem acrescentar um offset.
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone().replace(tzinfo=None)
+    return parsed.isoformat(sep=" ")
 
 
 def normalize(row):
@@ -182,21 +179,34 @@ def normalize(row):
             f"Campos recebidos: {', '.join(sorted(row.keys()))}"
         )
 
-    terminal = (
-        row.get("terminal_alias")
-        or row.get("terminal_sn")
-        or row.get("terminal")
-        or row.get("terminal_name")
-    )
+    try:
+        transaction_id = int(external_id)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError(f"Identificador de transação ZKBio inválido: {external_id!r}") from exc
+
+    terminal_sn = row.get("terminal_sn")
+    terminal_alias = row.get("terminal_alias") or row.get("terminal_name")
+    terminal = terminal_alias or terminal_sn or row.get("terminal")
+    verify_type = row.get("verify_type")
+    try:
+        verify_type = None if verify_type in (None, "") else int(verify_type)
+    except (TypeError, ValueError):
+        verify_type = None
+
     return {
+        "zk_transaction_id": transaction_id,
         "origem": "zkbio",
-        "registo_externo_id": str(external_id),
+        "registo_externo_id": str(transaction_id),
         "emp_code": str(emp_code),
-        "punch_time": to_supabase_timestamp(punch_time),
+        "punch_time": to_supabase_local_timestamp(punch_time),
         "punch_state": None if row.get("punch_state") is None else str(row.get("punch_state")),
-        "verify_type": None if row.get("verify_type") is None else str(row.get("verify_type")),
+        "punch_state_display": None if row.get("punch_state_display") is None else str(row.get("punch_state_display")),
+        "verify_type": verify_type,
+        "verify_type_display": None if row.get("verify_type_display") is None else str(row.get("verify_type_display")),
+        "terminal_sn": None if terminal_sn is None else str(terminal_sn),
+        "terminal_alias": None if terminal_alias is None else str(terminal_alias),
         "terminal": None if terminal is None else str(terminal),
-        "upload_time": to_supabase_timestamp(row.get("upload_time")),
+        "upload_time": to_supabase_local_timestamp(row.get("upload_time")),
         "dados_originais": row,
     }
 
