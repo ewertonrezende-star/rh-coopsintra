@@ -49,7 +49,7 @@
     <div class="navlabel">ÁREA DO COLABORADOR</div>
     <nav class="nav">
       <button class="active" data-page="home"><span class="ico">⌂</span> Início</button>
-      <button data-page="attendance"><span class="ico">◷</span> Ajuste de Ponto</button>
+      <button data-page="attendance"><span class="ico">◷</span> Ponto Digital</button>
       <button data-page="absence"><span class="ico">▣</span> Justificar falta</button>
       <button data-page="late"><span class="ico">◷</span> Justificar atraso</button>
       <button data-page="leave"><span class="ico">◫</span> Afastamentos</button>
@@ -82,49 +82,25 @@
         <form class="formwrap" id="requestForm"><div class="formgrid" id="formFields"></div><div class="actions"><button type="submit" class="primary">Enviar pedido</button><button type="button" class="secondary" data-back>Cancelar</button></div></form>
       </section>
       <section id="page-attendance" class="hidden">
-        <div class="heading"><div><div class="eyebrow">REGISTO DE PRESENÇAS</div><h1>Ajuste de Ponto</h1><p>Consulte as suas marcações e solicite correções quando necessário.</p></div></div>
-        <div class="attendance-toolbar">
-          <div class="field"><label for="attendanceMonth">Mês de consulta</label><input id="attendanceMonth" type="month"></div>
-          <div class="field hidden" id="attendanceEmployeeWrap"><label for="attendanceEmployee">Colaborador</label><select id="attendanceEmployee"><option value="">Todos os colaboradores</option></select></div>
-          <button type="button" class="secondary" id="attendanceRefresh">Atualizar marcações</button>
+        <div class="heading"><div><div class="eyebrow">REGISTO DE PRESENÇAS</div><h1>Ajuste de Ponto</h1><p>Consulte as quatro batidas de cada dia e peça um acerto quando necessário.</p></div></div>
+        <div class="attendance-toolbar attendance-toolbar-simple">
+          <div class="attendance-month-heading"><span>Mês selecionado</span><strong>Mês vigente</strong></div>
+          <div id="attendanceMonthNav" class="attendance-month-nav" aria-label="Navegar entre meses"></div>
+          <input id="attendanceMonth" type="hidden">
+          <button type="button" class="secondary" id="attendanceRefresh">Atualizar</button>
         </div>
         <div id="attendanceSummary" class="attendance-summary" aria-live="polite"></div>
-        <div class="notice">Pode solicitar ajustes apenas para o mês atual. Os meses anteriores ficam disponíveis para consulta. As marcações originais do ZKBio não são alteradas.</div>
+        <div class="notice">A folha mostra apenas os seus registos. Os acertos são enviados ao RH para análise; as marcações originais do ZKBio são preservadas.</div>
         <div id="attendanceList" class="attendance-list"><div class="empty">A carregar marcações...</div></div>
         <div class="section attendance-requests-section">
-          <div class="sectionhead"><h3>Os meus pedidos de ajuste</h3></div>
+          <div class="sectionhead"><h3>Os meus pedidos de acerto</h3></div>
           <div id="attendanceOwnRequests" class="request-list"><div class="empty">A carregar pedidos...</div></div>
         </div>
         <section id="attendanceRhPanel" class="section hidden">
-          <div class="sectionhead"><div><h3>Pedidos de ajuste recebidos</h3><small>Área exclusiva de Recursos Humanos e Administração.</small></div><button type="button" class="secondary" id="attendanceRhRefresh">Atualizar</button></div>
+          <div class="sectionhead"><div><h3>Pedidos de acerto para análise</h3><small>Área exclusiva de Recursos Humanos e Administração.</small></div><button type="button" class="secondary" id="attendanceRhRefresh">Atualizar</button></div>
           <div id="attendanceRhRequests" class="request-list"><div class="empty">A carregar pedidos...</div></div>
           
-          <section class="attendance-close-panel">
-            <div class="sectionhead"><div><h3>Conferência e fecho mensal</h3><small>Área exclusiva de Recursos Humanos e Administração.</small><small id="attendancePrintMonth" class="attendance-print-month"></small></div><span id="attendanceCloseStatus" class="status-pill">A carregar</span></div>
-            <div class="attendance-close-tools">
-              <div class="field"><label for="attendanceCloseMonth">Mês a fechar</label><input id="attendanceCloseMonth" type="month"></div>
-              <button type="button" class="secondary" id="attendanceCloseRefresh">Atualizar folha</button>
-              <button type="button" class="secondary" id="attendanceExportCsv">Exportar Excel (CSV)</button>
-              <button type="button" class="secondary" id="attendancePrint">Gerar PDF / Imprimir</button>
-              <button type="button" class="primary" id="attendanceCloseButton">Fechar mês</button>
-              <button type="button" class="secondary hidden" id="attendanceReopenButton">Reabrir mês</button>
-            </div>
-            <div class="attendance-add-day">
-              <strong>Adicionar dia sem marcação / justificar ausência</strong>
-              <div class="attendance-add-grid">
-                <div class="field"><label for="attendanceAddEmployee">Colaborador</label><select id="attendanceAddEmployee"></select></div>
-                <div class="field"><label for="attendanceAddDate">Data</label><input id="attendanceAddDate" type="date"></div>
-                <div class="field"><label for="attendanceAddStatus">Situação</label><select id="attendanceAddStatus"><option value="falta">Falta</option><option value="ferias">Férias</option><option value="baixa">Baixa</option><option value="dispensa">Dispensa</option><option value="folga">Folga</option><option value="outro">Outro</option></select></div>
-                <div class="field"><label for="attendanceAddNote">Observação / justificação</label><input id="attendanceAddNote" type="text" maxlength="500" placeholder="Motivo ou referência"></div>
-                <button type="button" class="secondary" id="attendanceAddDayButton">Adicionar dia</button>
-              </div>
-            </div>
-            <div id="attendanceCloseSummary" class="attendance-summary"></div>
-            <div id="attendanceCloseTableWrap" class="attendance-close-table-wrap">
-              <div class="empty">Selecione o mês e atualize a folha.</div>
-            </div>
-            <p class="attendance-close-footnote">Os horários sugeridos seguem a ordem cronológica e agrupam toques repetidos com intervalo até 60 segundos. Todas as marcações originais continuam visíveis e preservadas. As correções ficam guardadas separadamente, com auditoria.</p>
-          </section>
+
         </section>
       </section>
       <section id="page-calendar" class="hidden">
