@@ -25,7 +25,7 @@ create index if not exists rh_ponto_dias_data_idx
 create table if not exists public.rh_ponto_fechamentos (
   id uuid primary key default gen_random_uuid(),
   mes date not null unique check (extract(day from mes) = 1),
-  estado text not null default 'fechado' check (estado in ('fechado','aberto')),
+  estado text not null default 'aberto' check (estado in ('fechado','aberto')),
   fechado_por uuid references auth.users(id) on delete set null,
   fechado_em timestamptz,
   reaberto_por uuid references auth.users(id) on delete set null,
@@ -140,3 +140,20 @@ grant select, insert, update, delete on public.rh_ponto_dias to authenticated;
 grant select, insert, update on public.rh_ponto_fechamentos to authenticated;
 grant select on public.rh_ponto_auditoria to authenticated;
 grant all on public.rh_ponto_dias, public.rh_ponto_fechamentos, public.rh_ponto_auditoria to service_role;
+
+-- Atualiza automaticamente a data de alteração dos fechos.
+create or replace function public.rh_ponto_atualizar_fechamento()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  new.atualizado_em := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_rh_ponto_fechamento_atualizado on public.rh_ponto_fechamentos;
+create trigger trg_rh_ponto_fechamento_atualizado
+before update on public.rh_ponto_fechamentos
+for each row execute function public.rh_ponto_atualizar_fechamento();
