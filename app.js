@@ -951,8 +951,8 @@ async function atualizarBotoesBatidaDigital(){
   const [{data:digital,error:ed},{data:zk,error:ez}]=await Promise.all([sb.from("rh_ponto_digitais").select("batida").eq("colaborador_id",currentProfile.id).eq("data_ponto",hoje),sb.from("rh_ponto_marcacoes").select("id,punch_time").eq("colaborador_id",currentProfile.id).gte("punch_time",hoje+"T00:00:00").lte("punch_time",hoje+"T23:59:59").order("punch_time",{ascending:true})]);
   if(ed)throw ed;if(ez)throw ez;const usadas=new Set((digital||[]).map(x=>x.batida)),fisicas=[];
   (zk||[]).forEach(x=>{const t=Date.parse(x.punch_time);if(!fisicas.length||t-Date.parse(fisicas[fisicas.length-1].punch_time)>60000)fisicas.push(x);});
-  const slots=["entrada","saida_almoco","entrada_almoco","saida"],total=fisicas.length;
-  area.querySelectorAll("[data-office-punch]").forEach(b=>{const slot=b.dataset.officePunch,idx=slots.indexOf(slot),ocupada=usadas.has(slot)||total>idx;const nome=b.dataset.label||b.textContent.replace(" · Feito","");b.dataset.label=nome;b.disabled=ocupada;b.textContent=ocupada?nome+" · Feito":nome;});
+  const slots=["entrada","saida_almoco","entrada_almoco","saida"],total=fisicas.length+(digital||[]).length;
+  area.querySelectorAll("[data-office-punch]").forEach(b=>{const slot=b.dataset.officePunch,idx=slots.indexOf(slot),ocupada=usadas.has(slot)||idx!==total;const nome=b.dataset.label||b.textContent.replace(" · Feito","");b.dataset.label=nome;b.disabled=ocupada;b.textContent=ocupada?nome+(usadas.has(slot)?" · Feito":"") :nome;});
  }catch(err){area.querySelectorAll("button").forEach(b=>b.disabled=true);toast("Não foi possível consultar as marcações digitais: "+(err.message||"erro"));}
 }
 async function registarBatidaDigital(slot,btn){
