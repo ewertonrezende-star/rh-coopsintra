@@ -692,35 +692,111 @@ function dataPonto(v){
 function estadoPonto(e){
  return e==="aprovado"?"Aprovado":e==="rejeitado"?"Rejeitado":"Pendente";
 }
+let colaboradoresPontoCache=[];
+
+async function carregarFiltroColaboradoresPonto(){
+ const equipa=["rh","superadmin"].includes(currentProfile?.perfil);
+ const campo=document.getElementById("attendanceEmployeeWrap");
+ const select=document.getElementById("attendanceEmployee");
+ if(!campo||!select)return;
+ campo.classList.toggle("hidden",!equipa);
+ if(!equipa)return;
+ const selecionado=select.value;
+ try{
+  const {data,error}=await sb.from("rh_colaboradores")
+   .select("id,nome,matricula,departamento")
+   .eq("ativo",true).order("nome",{ascending:true});
+  if(error)throw error;
+  colaboradoresPontoCache=data||[];
+  select.innerHTML='<option value="">Todos os colaboradores</option>'+colaboradoresPontoCache.map(c=>'<option value="'+escaparHTML(c.id)+'">'+escaparHTML(c.nome)+' · '+escaparHTML(c.matricula)+'</option>').join("");
+  if(selecionado&&colaboradoresPontoCache.some(c=>c.id===selecionado))select.value=selecionado;
+ }catch(err){
+  select.innerHTML='<option value="">Não foi possível carregar colaboradores</option>';
+  toast("Não foi possível carregar a lista de colaboradores: "+(err.message||"erro"));
+ }
+}
+
+function descricaoEstadoPonto(registo){
+ const estado=String(registo.punch_state??"");
+ if(estado==="255")return "Estado desconhecido (255)";
+ if(registo.punch_state_display&&registo.punch_state_display!=="Desconhecido")return registo.punch_state_display;
+ if(estado==="0")return "Check In";
+ if(estado==="1")return "Check Out";
+ return registo.punch_state_display|| (estado? "Estado "+estado : "Marcação");
+}
+
 async function carregarAjustePonto(){
  const mes=document.getElementById("attendanceMonth");
  if(!mes)return;
  if(!mes.value)mes.value=mesAtualISO();
  const equipa=["rh","superadmin"].includes(currentProfile?.perfil);
  document.getElementById("attendanceRhPanel")?.classList.toggle("hidden",!equipa);
+ await carregarFiltroColaboradoresPonto();
  await Promise.all([carregarMarcacoesPonto(),carregarPedidosPontoProprios(),equipa?carregarPedidosPontoRH():Promise.resolve()]);
 }
+
 async function carregarMarcacoesPonto(){
  const alvo=document.getElementById("attendanceList");
+ const resumo=document.getElementById("attendanceSummary");
  if(!alvo||!currentProfile)return;
  const mes=document.getElementById("attendanceMonth").value||mesAtualISO();
  const inicio=mes+"-01";
  const [ano,numero]=mes.split("-").map(Number);
  const fim=dataLocalISO(new Date(ano,numero,0));
+ const equipa=["rh","superadmin"].includes(currentProfile.perfil);
+ const colaboradorSelecionado=equipa?document.getElementById("attendanceEmployee")?.value||"":"";
  alvo.innerHTML='<div class="empty">A carregar marcações...</div>';
+ if(resumo)resumo.innerHTML="";
  try{
-  let q=sb.from("rh_ponto_marcacoes").select("id,emp_code,punch_time,punch_state,verify_type,terminal").gte("punch_time",inicio+"T00:00:00").lte("punch_time",fim+"T23:59:59").order("punch_time",{ascending:true});
-  if(!["rh","superadmin"].includes(currentProfile.perfil))q=q.eq("emp_code",String(currentProfile.matricula));
+  let q=sb.from("rh_ponto_marcacoes")
+   .select("id,colaborador_id,emp_code,punch_time,punch_state,punch_state_display,verify_type,verify_type_display,terminal,terminal_alias")
+   .gte("punch_time",inicio+"T00:00:00")
+   .lte("punch_time",fim+"T23:59:59")
+   .order("punch_time",{ascending:true})
+   .limit(10000);
+  if(!equipa)q=q.eq("colaborador_id",currentProfile.id);
+  else if(colaboradorSelecionado)q=q.eq("colaborador_id",colaboradorSelecionado);
   const {data,error}=await q;
   if(error)throw error;
   const registos=data||[];
-  if(!registos.length){alvo.innerHTML='<div class="empty">Não existem marcações importadas para este mês. Se os dados ainda não foram sincronizados, serão apresentados após a ligação ao ZKBio.</div>';return;}
+  if(!registos.length){
+   if(resumo)resumo.innerHTML='<div class="attendance-stat"><strong>0</strong><span>Marcações no período</span></div>';
+   alvo.innerHTML='<div class="empty">Não existem marcações importadas para este mês ou para o colaborador selecionado.</div>';
+   return;
+  }
   const atual=mes===mesAtualISO();
+  const ids=[...new Set(registos.map(r=>r.colaborador_id).filter(Boolean))];
+  let pessoas=colaboradoresPontoCache;
+  if(equipa&&ids.some(id=>!pessoas.some(c=>c.id===id))){
+   const {data:p,error:pe}=await sb.from("rh_colaboradores").select("id,nome,matricula,departamento").in("id",ids);
+   if(pe)throw pe;
+   pessoas=[...pessoas,...(p||[])];
+  }
+  const mapaPessoas=new Map(pessoas.map(c=>[c.id,c]));
+  const dias=new Set(registos.map(r=>String(r.punch_time).slice(0,10)));
+  const desconhecidos=registos.filter(r=>String(r.punch_state??"")==="255").length;
+  if(resumo)resumo.innerHTML=
+   '<div class="attendance-stat"><strong>'+registos.length+'</strong><span>Marcações</span></div>'+
+   '<div class="attendance-stat"><strong>'+dias.size+'</strong><span>Dias com registos</span></div>'+
+   '<div class="attendance-stat"><strong>'+desconhecidos+'</strong><span>Estados desconhecidos</span></div>';
   const porDia=new Map();
   registos.forEach(r=>{const dia=String(r.punch_time).slice(0,10);if(!porDia.has(dia))porDia.set(dia,[]);porDia.get(dia).push(r)});
-  alvo.innerHTML=[...porDia.entries()].map(([dia,lista])=>'<article class="attendance-day"><div class="attendance-day-head"><strong>'+dataPonto(dia)+'</strong><span>'+lista.length+' marcação(ões)</span></div><div class="attendance-punches">'+lista.map(r=>'<div class="attendance-punch"><div><strong>'+horaPonto(r.punch_time)+'</strong><small>'+escaparHTML(r.punch_state||"Marcação")+(r.terminal?' · '+escaparHTML(r.terminal):"")+'</small></div>'+(atual?'<button type="button" class="secondary" data-attendance-request="'+r.id+'" data-date="'+dia+'" data-time="'+horaPonto(r.punch_time)+'">Solicitar ajuste</button>':'<span class="attendance-readonly">Consulta</span>')+'</div>').join("")+'</div></article>').join("");
+  alvo.innerHTML=[...porDia.entries()].map(([dia,lista])=>
+   '<article class="attendance-day"><div class="attendance-day-head"><strong>'+dataPonto(dia)+'</strong><span>'+lista.length+' marcação(ões)</span></div><div class="attendance-punches">'+
+   lista.map(r=>{
+    const pessoa=mapaPessoas.get(r.colaborador_id);
+    const identificacao=equipa&&pessoa?'<small>'+escaparHTML(pessoa.nome)+' · Matrícula '+escaparHTML(pessoa.matricula)+'</small>':"";
+    const terminal=r.terminal_alias||r.terminal||"";
+    const estado=descricaoEstadoPonto(r);
+    return '<div class="attendance-punch"><div><strong>'+horaPonto(r.punch_time)+'</strong>'+identificacao+'<small>'+escaparHTML(estado)+(terminal?' · '+escaparHTML(terminal):"")+'</small></div>'+
+     (atual?'<button type="button" class="secondary" data-attendance-request="'+escaparHTML(r.id)+'" data-date="'+dia+'" data-time="'+horaPonto(r.punch_time)+'">Solicitar ajuste</button>':'<span class="attendance-readonly">Consulta</span>')+'</div>';
+   }).join("")+'</div></article>'
+  ).join("");
   alvo.querySelectorAll("[data-attendance-request]").forEach(b=>b.addEventListener("click",()=>abrirPedidoAjustePonto(b.dataset.attendanceRequest,b.dataset.date,b.dataset.time)));
- }catch(err){alvo.innerHTML='<div class="empty">Não foi possível carregar as marcações: '+escaparHTML(err.message||"erro")+'</div>';}
+ }catch(err){
+  alvo.innerHTML='<div class="empty">Não foi possível carregar as marcações: '+escaparHTML(err.message||"erro")+'</div>';
+  if(resumo)resumo.innerHTML="";
+ }
 }
 async function abrirPedidoAjustePonto(marcacaoId,data,hora){
  const modal=document.createElement("div");
@@ -781,6 +857,7 @@ async function decidirAjustePonto(id,estado){
  }catch(err){toast("Não foi possível guardar a decisão: "+(err.message||"erro"));}
 }
 document.getElementById("attendanceMonth")?.addEventListener("change",carregarMarcacoesPonto);
+document.getElementById("attendanceEmployee")?.addEventListener("change",carregarMarcacoesPonto);
 document.getElementById("attendanceRefresh")?.addEventListener("click",carregarAjustePonto);
 document.getElementById("attendanceRhRefresh")?.addEventListener("click",carregarPedidosPontoRH);
 
