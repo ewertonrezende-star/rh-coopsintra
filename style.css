@@ -719,3 +719,12 @@ body::after{z-index:-1!important}
 .attendance-rh-actions textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid #d5e0d8;border-radius:8px}
 .attendance-request .status-pill{flex:0 0 auto}
 @media(max-width:600px){.attendance-request{display:block}.attendance-request>.status-pill{display:inline-block;margin-top:10px}.attendance-day-head{align-items:flex-start;flex-direction:column}.attendance-punch{align-items:flex-start;flex-direction:column}.attendance-punch button{width:100%}.attendance-toolbar .field,.attendance-toolbar>button{width:100%}.attendance-modal-actions button{flex:1}}
+
+
+/* Resumo de assiduidade — consulta RH */
+.attendance-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.attendance-stat{display:flex;flex-direction:column;gap:3px;padding:13px 15px;border:1px solid #dfe8e1;border-radius:12px;background:rgba(255,255,255,.82);color:#203b2a}
+.attendance-stat strong{font-size:22px;line-height:1.2;color:#205b32}
+.attendance-stat span{font-size:11px;color:#718077}
+.attendance-punch>div small{display:block}
+@media(max-width:600px){.attendance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.attendance-toolbar .field{min-width:100%}}
