@@ -1,7 +1,7 @@
 // Funcionalidades da aplicação RH-Coopsintra.
 const sb = window.sb;
 
-const labels={home:"Início",attendance:"Ponto Digital",calendar:"Calendário de férias",absence:"Justificar falta",late:"Justificar atraso",certificate:"Enviar atestado",leave:"Registar afastamento",holiday:"Pedir férias",requests:"Os meus pedidos"};
+const labels={home:"Início",attendance:"Ponto Digital",calendar:"Calendário de férias",absence:"Justificar falta",late:"Justificar atraso",certificate:"Enviar atestado",leave:"Registar afastamento",holiday:"Pedir férias",requests:"Os meus pedidos",rh:"Gestão de pedidos"};
 const definitions={
 absence:{title:"Justificação de falta",subtitle:"Indique o dia ou período da ausência e o motivo. Se tiver um comprovativo, pode anexá-lo.",fields:[["Data da falta","date","date",true],["Período","select","periodo",true,["Dia completo","Manhã","Tarde","Outro"]],["Motivo","select","motivo",true,["D - Dispensa","N - Nojo","d - Doença","B - Baixa","B.S. - Baixa Seguro","L.P. - Licença Paternidade"]],["Descrição","textarea","descricao",true],["Anexo de justificação (opcional)","file","ficheiro",false]]},
 late:{title:"Justificação de atraso",subtitle:"Registe a data, hora e motivo do atraso.",fields:[["Data","date","date",true],["Hora de entrada prevista","time","hora_prevista",true],["Hora de entrada efetiva","time","hora_real",true],["Motivo","textarea","motivo",true]]},
@@ -23,7 +23,7 @@ function atualizarPontoRealtime(tipo){
   if(realtimePontoTimer)clearTimeout(realtimePontoTimer);
   realtimePontoTimer=setTimeout(()=>{
     if(!currentProfile)return;
-    if(currentPage==="attendance")carregarAjustePonto();
+    if(currentPage==="attendance")carregarAjustePonto();if(currentPage==="requests")carregarPedidos();if(currentPage==="rh"){carregarPedidosPontoRH();carregarHorarioEscritorio();}
   },350);
 }
 
@@ -33,7 +33,9 @@ function configurarRealtimePonto(perfil){
   const canal=sb.channel("rh-ponto-"+perfil.id+"-"+Date.now());
   canal
     .on("postgres_changes",{event:"*",schema:"public",table:"rh_ponto_marcacoes",filter:"colaborador_id=eq."+perfil.id},()=>atualizarPontoRealtime("proprio"))
-    .on("postgres_changes",{event:"*",schema:"public",table:"rh_ponto_pedidos",filter:"colaborador_id=eq."+perfil.id},()=>atualizarPontoRealtime("proprio"));
+    .on("postgres_changes",{event:"*",schema:"public",table:"rh_ponto_digitais",filter:"colaborador_id=eq."+perfil.id},()=>atualizarPontoRealtime("proprio"))
+    .on("postgres_changes",{event:"*",schema:"public",table:"rh_ponto_pedidos",filter:"colaborador_id=eq."+perfil.id},()=>atualizarPontoRealtime("proprio"))
+    .on("postgres_changes",{event:"*",schema:"public",table:"rh_ponto_horario_escritorio"},()=>atualizarPontoRealtime("horario"));
   if(["rh","superadmin"].includes(perfil.perfil)){
     canal.on("postgres_changes",{event:"*",schema:"public",table:"rh_ponto_pedidos"},()=>atualizarPontoRealtime("rh"));
   }
@@ -54,6 +56,9 @@ function mostrarAplicacao(perfil){
   const nomesPerfil = {superadmin:"Superadministrador",rh:"Recursos Humanos",colaborador:"Colaborador"};
   document.querySelector(".user small").textContent = nomesPerfil[perfil.perfil] || "Área pessoal";
   document.getElementById("rhNav").classList.toggle("hidden",!equipaRH);
+  const escritorio=String(perfil.departamento||"").toLowerCase().includes("escrit");
+  document.getElementById("officePunchPanel")?.classList.toggle("hidden",!escritorio);
+  if(escritorio)carregarHorarioEscritorio();
   document.querySelector(".navlabel").textContent = equipaRH ? "PORTAL COOPSINTRA" : "ÁREA DO COLABORADOR";
   carregarPedidosRecentes();
 }
@@ -82,7 +87,7 @@ async function restaurarSessao(){
   }
 }
 
-function showPage(page){if(page==="rh"&&!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Não tem permissões para aceder a esta área.");return;}currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":page==="rh"?"rh":page==="calendar"?"calendar":page==="attendance"?"attendance":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=page==="rh"?"Gestão de pedidos RH":labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);if(page==="attendance")carregarAjustePonto();if(page==="requests")carregarPedidos();if(page==="home")carregarPedidosRecentes();if(page==="rh"){carregarPedidosRH();carregarGestaoFerias();}if(page==="calendar")renderCalendarioFerias();window.scrollTo(0,0)}
+function showPage(page){if(page==="rh"&&!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Não tem permissões para aceder a esta área.");return;}currentPage=page;document.querySelectorAll('[id^="page-"]').forEach(x=>x.classList.add("hidden"));document.getElementById("page-"+(page==="home"?"home":page==="requests"?"requests":page==="rh"?"rh":page==="calendar"?"calendar":page==="attendance"?"attendance":"form")).classList.remove("hidden");document.getElementById("crumb").textContent=page==="rh"?"Gestão de pedidos RH":labels[page]||"Novo pedido";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));if(definitions[page])renderForm(page);if(page==="attendance")carregarAjustePonto();if(page==="requests")carregarPedidos();if(page==="home")carregarPedidosRecentes();if(page==="rh"){carregarPedidosRH();carregarPedidosPontoRH();carregarHorarioEscritorio();carregarGestaoFerias();}if(page==="calendar")renderCalendarioFerias();window.scrollTo(0,0)}
 function renderForm(type){
  const d=definitions[type];
  document.getElementById("formTitle").textContent=d.title;
@@ -391,6 +396,8 @@ async function carregarPedidos(){
   try{
     const pedidos=await obterPedidos();
     alvo.innerHTML=pedidos.length?pedidos.map(p=>cartaoPedido(p,true)).join(""):'<div class="empty">Ainda não submeteu pedidos.</div>';
+    alvo.insertAdjacentHTML("beforeend",'<div class="section own-point-requests"><div class="sectionhead"><div><h3>Pedidos de acerto de ponto</h3><small>Pedidos de alteração de marcações enviados ao RH.</small></div></div><div id="ownPointRequests" class="request-list"><div class="empty">A carregar pedidos de ponto...</div></div></div>');
+    await carregarPedidosPontoProprios();
     ligarBotoesDocumentos(alvo);
     alvo.querySelectorAll("[data-open-own-edit]").forEach(btn=>btn.addEventListener("click",()=>{
       const form=alvo.querySelector('[data-own-edit-form="'+btn.dataset.openOwnEdit+'"]');
@@ -781,6 +788,7 @@ function renderNavegacaoMesPonto(){
  };
 }
 async function carregarAjustePonto(){
+ if(String(currentProfile?.departamento||"").toLowerCase().includes("escrit")){await carregarHorarioEscritorio();await atualizarBotoesBatidaDigital();}
  const mes=document.getElementById("attendanceMonth");
  if(!mes)return;
  if(!mes.value)mes.value=mesAtualISO();
@@ -808,6 +816,9 @@ async function carregarMarcacoesPonto(){
    if(error)throw error;
    registos.push(...(data||[]));if(!data||data.length<1000)break;
   }
+  const {data:digitais,error:erroDigitais}=await sb.from("rh_ponto_digitais").select("id,colaborador_id,data_ponto,batida,marcado_em,origem").eq("colaborador_id",currentProfile.id).gte("data_ponto",inicio).lte("data_ponto",fim).order("marcado_em",{ascending:true});
+  if(erroDigitais)throw erroDigitais;
+  (digitais||[]).forEach(d=>registos.push({id:d.id,punch_time:d.marcado_em,origem:"digital",terminal_alias:"Marcação digital",batida:d.batida}));
   const {data:pedidos,error:erroPedidos}=await sb.from("rh_ponto_pedidos")
    .select("id,data_marcacao,marcacao_id,tipo_ajuste,batida,hora_original,hora_solicitada,hora_pretendida,motivo,estado,criado_em")
    .eq("colaborador_id",currentProfile.id).gte("data_marcacao",inicio).lte("data_marcacao",fim)
@@ -856,7 +867,7 @@ async function carregarMarcacoesPonto(){
    linhas.map(r=>'<tr class="'+(r.dia===dataLocalISO(new Date())?"today":"")+'"><td><strong>'+Number(r.dia.slice(8,10))+'</strong><small>'+escaparHTML(r.diaSemana)+'</small></td>'+
     r.slots.map((slot,i)=>{
      const k=r.dia+"|"+slot,pending=r.pendentes.get(k),marcacao=r.marcacoes[i],approved=marcacao?.aprovado,valor=r.valores[i];
-     const estado=pending?'<small class="attendance-cell-status pending">A aguardar RH</small>':approved?'<small class="attendance-cell-status approved">Acerto aprovado</small>':valor?'<small class="attendance-cell-status">ZKBio</small>':'<small class="attendance-cell-status missing">Por preencher</small>';
+     const estado=pending?'<small class="attendance-cell-status pending">A aguardar RH</small>':approved?'<small class="attendance-cell-status approved">Acerto aprovado</small>':valor?'<small class="attendance-cell-status">'+(marcacao?.original?.origem==="digital"?"Digital":"ZKBio")+'</small>':'<small class="attendance-cell-status missing">Por preencher</small>';
      const botao=atual?'<button type="button" class="attendance-cell-edit" data-attendance-request="1" data-date="'+r.dia+'" data-slot="'+slot+'" data-time="'+escaparHTML(valor)+'" data-mark-id="'+escaparHTML(marcacao?.original?.id||"")+'" '+(pending?"disabled":"")+'>'+(pending?"Pendente":"Pedir acerto")+'</button>':'';
      return '<td><strong class="'+(!valor?"missing-time":"")+'">'+escaparHTML(valor||"—")+'</strong>'+estado+botao+'</td>';
     }).join("")+'</tr>').join("")+
@@ -906,8 +917,9 @@ async function abrirPedidoAjustePonto(marcacaoId,data,hora,slot){
    });
    if(error)throw error;
    close();
-   toast("Pedido enviado aos Recursos Humanos.");
-   await Promise.all([carregarPedidosPontoProprios(),carregarMarcacoesPonto()]);
+   toast("Pedido enviado aos Recursos Humanos. Consulte o estado em «Os meus pedidos».");
+   if(currentPage==="requests")await carregarPedidos();
+   await carregarMarcacoesPonto();
   }catch(err){
    const detalhe=[err.message,err.details,err.hint].filter(Boolean).join(" — ");
    feedback.textContent="Não foi possível enviar o pedido: "+(detalhe||"erro desconhecido");
@@ -915,20 +927,59 @@ async function abrirPedidoAjustePonto(marcacaoId,data,hora,slot){
   }
  });
 }
+
+async function carregarHorarioEscritorio(){
+ const resumo=document.getElementById("officeScheduleSummary"),form=document.getElementById("rhOfficeScheduleForm");
+ if(!resumo&&!form)return;
+ try{
+  const {data,error}=await sb.from("rh_ponto_horario_escritorio").select("entrada,saida_almoco,entrada_almoco,saida").eq("id",true).maybeSingle();
+  if(error)throw error;const h=data||null;
+  if(resumo)resumo.innerHTML=h?'<div><span>Entrada</span><strong>'+escaparHTML(String(h.entrada).slice(0,5))+'</strong></div><div><span>Saída almoço</span><strong>'+escaparHTML(String(h.saida_almoco).slice(0,5))+'</strong></div><div><span>Regresso</span><strong>'+escaparHTML(String(h.entrada_almoco).slice(0,5))+'</strong></div><div><span>Saída</span><strong>'+escaparHTML(String(h.saida).slice(0,5))+'</strong></div>':'<p>O horário do Escritório ainda não foi configurado pelos Recursos Humanos.</p>';
+  if(form&&h){document.getElementById("rhOfficeEntrada").value=String(h.entrada).slice(0,5);document.getElementById("rhOfficeSaidaAlmoco").value=String(h.saida_almoco).slice(0,5);document.getElementById("rhOfficeEntradaAlmoco").value=String(h.entrada_almoco).slice(0,5);document.getElementById("rhOfficeSaida").value=String(h.saida).slice(0,5);}
+ }catch(err){if(resumo)resumo.innerHTML='<p>Não foi possível carregar o horário. Confirme se a atualização SQL do Ponto Digital foi aplicada.</p>';const f=document.getElementById("rhOfficeScheduleFeedback");if(f)f.textContent=err.message||"Erro ao consultar horário.";}
+}
+async function guardarHorarioEscritorio(e){
+ e.preventDefault();if(!["rh","superadmin"].includes(currentProfile?.perfil))return;
+ const btn=document.getElementById("rhOfficeScheduleSave"),feedback=document.getElementById("rhOfficeScheduleFeedback");
+ const entrada=document.getElementById("rhOfficeEntrada").value,saidaAlmoco=document.getElementById("rhOfficeSaidaAlmoco").value,entradaAlmoco=document.getElementById("rhOfficeEntradaAlmoco").value,saida=document.getElementById("rhOfficeSaida").value;
+ if(!entrada||!saidaAlmoco||!entradaAlmoco||!saida){feedback.textContent="Preencha os quatro horários.";return;}
+ btn.disabled=true;feedback.textContent="A guardar...";
+ try{const {data:{user},error:userError}=await sb.auth.getUser();if(userError||!user)throw new Error("Sessão expirada.");const {error}=await sb.from("rh_ponto_horario_escritorio").upsert({id:true,entrada,saida_almoco:saidaAlmoco,entrada_almoco:entradaAlmoco,saida,atualizado_por:user.id,atualizado_em:new Date().toISOString()},{onConflict:"id"});if(error)throw error;feedback.textContent="Horário guardado com sucesso.";await carregarHorarioEscritorio();}
+ catch(err){feedback.textContent="Não foi possível guardar: "+(err.message||"erro");}finally{btn.disabled=false;}
+}
+async function atualizarBotoesBatidaDigital(){
+ const area=document.getElementById("officePunchButtons");if(!area||!currentProfile?.id)return;const hoje=dataLocalISO(new Date());
+ try{
+  const [{data:digital,error:ed},{data:zk,error:ez}]=await Promise.all([sb.from("rh_ponto_digitais").select("batida").eq("colaborador_id",currentProfile.id).eq("data_ponto",hoje),sb.from("rh_ponto_marcacoes").select("id,punch_time").eq("colaborador_id",currentProfile.id).gte("punch_time",hoje+"T00:00:00").lte("punch_time",hoje+"T23:59:59").order("punch_time",{ascending:true})]);
+  if(ed)throw ed;if(ez)throw ez;const usadas=new Set((digital||[]).map(x=>x.batida)),fisicas=[];
+  (zk||[]).forEach(x=>{const t=Date.parse(x.punch_time);if(!fisicas.length||t-Date.parse(fisicas[fisicas.length-1].punch_time)>60000)fisicas.push(x);});
+  const slots=["entrada","saida_almoco","entrada_almoco","saida"],total=fisicas.length;
+  area.querySelectorAll("[data-office-punch]").forEach(b=>{const slot=b.dataset.officePunch,idx=slots.indexOf(slot),ocupada=usadas.has(slot)||total>idx;const nome=b.dataset.label||b.textContent.replace(" · Feito","");b.dataset.label=nome;b.disabled=ocupada;b.textContent=ocupada?nome+" · Feito":nome;});
+ }catch(err){area.querySelectorAll("button").forEach(b=>b.disabled=true);toast("Não foi possível consultar as marcações digitais: "+(err.message||"erro"));}
+}
+async function registarBatidaDigital(slot,btn){
+ if(!String(currentProfile?.departamento||"").toLowerCase().includes("escrit")){toast("A marcação digital está disponível apenas para o Escritório.");return;}
+ if(!["entrada","saida_almoco","entrada_almoco","saida"].includes(slot))return;btn.disabled=true;
+ try{const {error}=await sb.from("rh_ponto_digitais").insert({colaborador_id:currentProfile.id,data_ponto:dataLocalISO(new Date()),batida:slot,origem:"digital"});if(error)throw error;toast("Marcação digital registada.");await Promise.all([carregarMarcacoesPonto(),atualizarBotoesBatidaDigital()]);}
+ catch(err){toast("Não foi possível registar a marcação: "+(err.message||"erro"));btn.disabled=false;}
+}
+
 async function carregarPedidosPontoProprios(){
- const alvo=document.getElementById("attendanceOwnRequests");
+ const alvo=document.getElementById("ownPointRequests");
  if(!alvo||!currentProfile)return;
  try{
-  const {data,error}=await sb.from("rh_ponto_pedidos").select("id,data_marcacao,tipo_ajuste,batida,hora_original,hora_solicitada,motivo,estado,resposta_rh,criado_em").eq("colaborador_id",currentProfile.id).order("criado_em",{ascending:false}).limit(100);
+  const {data,error}=await sb.from("rh_ponto_pedidos").select("id,data_marcacao,tipo_ajuste,batida,hora_original,hora_solicitada,hora_pretendida,motivo,estado,resposta_rh,criado_em").eq("colaborador_id",currentProfile.id).order("criado_em",{ascending:false}).limit(100);
   if(error)throw error;
-  alvo.innerHTML=!data?.length?'<div class="empty">Ainda não existem pedidos de acerto.</div>':data.map(p=>'<article class="attendance-request"><div><strong>'+dataPonto(p.data_marcacao)+' · '+escaparHTML(nomeBatidaPonto(p.batida||p.tipo_ajuste))+'</strong><p>'+escaparHTML(p.motivo)+'</p><small>Original: '+escaparHTML(p.hora_original||"—")+' · Solicitada: '+escaparHTML(p.hora_solicitada||"—")+'</small>'+(p.resposta_rh?'<p>Resposta RH: '+escaparHTML(p.resposta_rh)+'</p>':"")+'</div><span class="status-pill status-'+p.estado+'">'+estadoPonto(p.estado)+'</span></article>').join("");
+  alvo.innerHTML=!data?.length?'<div class="empty">Ainda não existem pedidos de acerto.</div>':data.map(p=>'<article class="attendance-request"><div><strong>'+dataPonto(p.data_marcacao)+' · '+escaparHTML(nomeBatidaPonto(p.batida||p.tipo_ajuste))+'</strong><p>'+escaparHTML(p.motivo)+'</p><small>Original: '+escaparHTML(p.hora_original||"—")+' · Solicitada: '+escaparHTML(p.hora_pretendida||p.hora_solicitada||"—")+'</small>'+(p.resposta_rh?'<p>Resposta RH: '+escaparHTML(p.resposta_rh)+'</p>':"")+'</div><span class="status-pill status-'+p.estado+'">'+estadoPonto(p.estado)+'</span></article>').join("");
  }catch(err){alvo.innerHTML='<div class="empty">Erro ao consultar pedidos: '+escaparHTML(err.message||"erro")+'</div>';}
 }
 async function carregarPedidosPontoRH(){
- const alvo=document.getElementById("attendanceRhRequests");
+ const alvo=document.getElementById("rhPontoRequests");
  if(!alvo||!["rh","superadmin"].includes(currentProfile?.perfil))return;
  try{
-  const {data,error}=await sb.from("rh_ponto_pedidos").select("id,colaborador_id,data_marcacao,tipo_ajuste,batida,hora_original,hora_solicitada,motivo,estado,criado_em").order("criado_em",{ascending:false}).limit(200);
+  let consulta=sb.from("rh_ponto_pedidos").select("id,colaborador_id,data_marcacao,tipo_ajuste,batida,hora_original,hora_solicitada,hora_pretendida,motivo,estado,resposta_rh,criado_em").order("criado_em",{ascending:false}).limit(200);
+  const filtro=document.getElementById("rhFilter")?.value||"pendente";if(filtro!=="todos")consulta=consulta.eq("estado",filtro);
+  const {data,error}=await consulta;
   if(error)throw error;
   if(!data?.length){alvo.innerHTML='<div class="empty">Não existem pedidos de acerto.</div>';return;}
   const ids=[...new Set(data.map(p=>p.colaborador_id))];
@@ -953,11 +1004,14 @@ async function decidirAjustePonto(id,estado){
   if(error)throw error;if(!data)throw new Error("O pedido já foi analisado ou não pode ser alterado.");
   toast(estado==="aprovado"?"Acerto aprovado. A alteração será mostrada na folha do colaborador.":"Pedido rejeitado.");
   await carregarPedidosPontoRH();
+  if(currentPage==="requests")await carregarPedidos();
  }catch(err){toast("Não foi possível guardar a decisão: "+(err.message||"erro"));}
 }
 document.getElementById("attendanceMonth")?.addEventListener("change",()=>{renderNavegacaoMesPonto();carregarMarcacoesPonto();});
 document.getElementById("attendanceRefresh")?.addEventListener("click",carregarAjustePonto);
-document.getElementById("attendanceRhRefresh")?.addEventListener("click",carregarPedidosPontoRH);
+document.getElementById("rhPontoRefresh")?.addEventListener("click",carregarPedidosPontoRH);
+document.getElementById("officePunchButtons")?.addEventListener("click",e=>{const btn=e.target.closest("[data-office-punch]");if(btn)registarBatidaDigital(btn.dataset.officePunch,btn);});
+document.getElementById("rhOfficeScheduleForm")?.addEventListener("submit",guardarHorarioEscritorio);
 
 function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),4500)}
 document.getElementById("today").textContent=new Intl.DateTimeFormat("pt-PT",{dateStyle:"long"}).format(new Date());
