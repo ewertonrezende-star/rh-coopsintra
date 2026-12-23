@@ -10,9 +10,44 @@ holiday:{title:"Pedido de férias",subtitle:"Indique as datas pretendidas. O ped
 };
 let currentPage="home";
 let currentProfile=null;
+let realtimePontoChannel=null;
+let realtimePontoTimer=null;
+
+function pararRealtimePonto(){
+  if(realtimePontoTimer)clearTimeout(realtimePontoTimer);
+  realtimePontoTimer=null;
+  if(realtimePontoChannel){sb.removeChannel(realtimePontoChannel);realtimePontoChannel=null;}
+}
+
+function atualizarPontoRealtime(tipo){
+  if(realtimePontoTimer)clearTimeout(realtimePontoTimer);
+  realtimePontoTimer=setTimeout(()=>{
+    if(!currentProfile)return;
+    if(tipo==="rh"){
+      if(["rh","superadmin"].includes(currentProfile.perfil)&&currentPage==="attendance")
+        carregarPedidosPontoRH();
+    }else if(currentPage==="attendance"){
+      carregarAjustePonto();
+    }
+  },350);
+}
+
+function configurarRealtimePonto(perfil){
+  pararRealtimePonto();
+  if(!perfil?.id)return;
+  const canal=sb.channel("rh-ponto-"+perfil.id+"-"+Date.now());
+  canal
+    .on("postgres_changes",{event:"*",schema:"public",table:"rh_ponto_marcacoes",filter:"colaborador_id=eq."+perfil.id},()=>atualizarPontoRealtime("proprio"))
+    .on("postgres_changes",{event:"*",schema:"public",table:"rh_ponto_pedidos",filter:"colaborador_id=eq."+perfil.id},()=>atualizarPontoRealtime("proprio"));
+  if(["rh","superadmin"].includes(perfil.perfil)){
+    canal.on("postgres_changes",{event:"*",schema:"public",table:"rh_ponto_pedidos"},()=>atualizarPontoRealtime("rh"));
+  }
+  realtimePontoChannel=canal.subscribe();
+}
 
 function mostrarAplicacao(perfil){
   currentProfile = perfil;
+  configurarRealtimePonto(perfil);
   const equipaRH = ["rh","superadmin"].includes(perfil.perfil);
   const areaFerias = equipaRH ? "Escritório, Lojas e Armazém" : (perfil.departamento === "Loja" ? "Lojas" : perfil.departamento === "Armazem" ? "Armazém" : "Escritório");
   document.getElementById("calendarTitle").textContent = "Calendário de férias — " + areaFerias;
@@ -110,6 +145,8 @@ document.getElementById("loginForm").addEventListener("submit",async e=>{
 });
 
 document.getElementById("logout").addEventListener("click",async()=>{
+  pararRealtimePonto();
+  currentProfile=null;
   await sb.auth.signOut();
   document.getElementById("app").classList.add("hidden");
   document.getElementById("login").classList.remove("hidden");
