@@ -890,6 +890,7 @@ async function abrirPedidoAjustePonto(marcacaoId,data,hora,slot){
     tipo_ajuste:tipoAjuste,
     batida:slot,
     hora_original:hora||null,
+    hora_pretendida:horaSolicitada,
     hora_solicitada:horaSolicitada,
     motivo
    });
