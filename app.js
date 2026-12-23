@@ -873,6 +873,8 @@ document.getElementById("attendanceRhRefresh")?.addEventListener("click",carrega
 /* Conferência, edição e fecho mensal — exclusivo RH */
 let folhaPontoAtual = [];
 let estadoFechoPonto = "aberto";
+function minutosPonto(v){if(!v)return null;const p=v.split(":").map(Number);return p.length>=2?p[0]*60+p[1]:null;}
+function totalDiaPonto(r){if(r.situacao!=="presente")return "—";const a=minutosPonto(r.entrada),b=minutosPonto(r.saida_almoco),c=minutosPonto(r.entrada_almoco),d=minutosPonto(r.saida);if([a,b,c,d].some(x=>x===null)||b<a||d<c)return "—";const total=(b-a)+(d-c);return String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");}
 function escapeCsvPonto(v){
  const s=String(v??"");
  return '"'+s.replace(/"/g,'""')+'"';
@@ -930,9 +932,10 @@ async function carregarFolhaFechoPonto(){
   const pessoas=new Set(folhaPontoAtual.map(x=>x.colaborador_id));
   if(sum)sum.innerHTML='<div class="attendance-stat"><strong>'+folhaPontoAtual.length+'</strong><span>Dias com registo</span></div><div class="attendance-stat"><strong>'+pessoas.size+'</strong><span>Colaboradores na folha</span></div><div class="attendance-stat"><strong>'+edicoes.length+'</strong><span>Dias conferidos / editados</span></div>';
   if(!folhaPontoAtual.length){wrap.innerHTML='<div class="empty">Não existem marcações ou dias justificados neste mês. Pode adicionar um dia manualmente.</div>';return;}
-  wrap.innerHTML='<div class="attendance-table-scroll"><table class="attendance-close-table"><thead><tr><th>Colaborador</th><th>Data</th><th>Entrada</th><th>Saída almoço</th><th>Regresso</th><th>Saída</th><th>Situação</th><th>Observações</th><th>Registos ZKBio</th><th></th></tr></thead><tbody>'+
+  wrap.innerHTML='<div class="attendance-table-scroll"><table class="attendance-close-table"><thead><tr><th>Colaborador</th><th>Data</th><th>Entrada</th><th>Saída almoço</th><th>Regresso</th><th>Saída</th><th>Total diário</th><th>Situação</th><th>Observações</th><th>Registos ZKBio</th><th></th></tr></thead><tbody>'+
    folhaPontoAtual.map((r,i)=>'<tr data-folha-row="'+i+'"><td><strong>'+escaparHTML(r.nome)+'</strong><small>'+escaparHTML(r.matricula)+' · '+escaparHTML(r.departamento)+'</small></td><td>'+formatarDataISO(r.data)+'</td>'+
    ["entrada","saida_almoco","entrada_almoco","saida"].map(k=>'<td><input type="time" data-field="'+k+'" value="'+escaparHTML(r[k])+'" '+(fechado?"disabled":"")+'></td>').join("")+
+   '<td><strong>'+totalDiaPonto(r)+'</strong></td>'+
    '<td><select data-field="situacao" '+(fechado?"disabled":"")+'>'+[["presente","Presente"],["falta","Falta"],["ferias","Férias"],["baixa","Baixa"],["dispensa","Dispensa"],["folga","Folga"],["outro","Outro"]].map(([v,l])=>'<option value="'+v+'" '+(r.situacao===v?"selected":"")+'>'+l+'</option>').join("")+'</select></td>'+
    '<td><input type="text" data-field="observacoes" maxlength="500" value="'+escaparHTML(r.observacoes)+'" '+(fechado?"disabled":"")+'></td>'+
    '<td><small title="'+escaparHTML(r.originais.join(", "))+'">'+escaparHTML(r.originais.join(" · ")||"Sem marcações")+'</small></td>'+
@@ -959,7 +962,8 @@ async function adicionarDiaFolha(){
  catch(err){toast("Não foi possível adicionar o dia: "+(err.message||"erro"));}
 }
 async function fecharMesPonto(){
- if(!confirm("Fechar o mês "+document.getElementById("attendanceCloseMonth").value+"? As edições ficarão bloqueadas até uma reabertura pelo RH."))return;
+ const incompletos=folhaPontoAtual.filter(r=>r.situacao==="presente"&&totalDiaPonto(r)==="—").length;
+ if(!confirm("Fechar o mês "+document.getElementById("attendanceCloseMonth").value+"?"+(incompletos?" Existem "+incompletos+" dia(s) sem as quatro marcações completas ou com horários inconsistentes.":"")+" As edições ficarão bloqueadas até uma reabertura pelo RH."))return;
  const mes=document.getElementById("attendanceCloseMonth").value+"-01";
  try{const {data:auth}=await sb.auth.getUser();const {error}=await sb.from("rh_ponto_fechamentos").upsert({mes,estado:"fechado",fechado_por:auth.user?.id||null,fechado_em:new Date().toISOString(),reaberto_por:null,reaberto_em:null,motivo_reabertura:null},{onConflict:"mes"});if(error)throw error;toast("Mês fechado. As alterações estão bloqueadas.");await carregarFolhaFechoPonto();}
  catch(err){toast("Não foi possível fechar o mês: "+(err.message||"erro"));}
@@ -973,8 +977,8 @@ async function reabrirMesPonto(){
 }
 function exportarFolhaPontoCsv(){
  if(!folhaPontoAtual.length){toast("Não há dados para exportar.");return;}
- const cab=["Colaborador","Matrícula","Departamento","Data","Entrada","Saída almoço","Regresso almoço","Saída","Situação","Observações","Marcações originais ZKBio"];
- const linhas=folhaPontoAtual.map(r=>[r.nome,r.matricula,r.departamento,formatarDataISO(r.data),r.entrada,r.saida_almoco,r.entrada_almoco,r.saida,r.situacao,r.observacoes,r.originais.join(" | ")]);
+ const cab=["Colaborador","Matrícula","Departamento","Data","Entrada","Saída almoço","Regresso almoço","Saída","Total diário","Situação","Observações","Marcações originais ZKBio"];
+ const linhas=folhaPontoAtual.map(r=>[r.nome,r.matricula,r.departamento,formatarDataISO(r.data),r.entrada,r.saida_almoco,r.entrada_almoco,r.saida,totalDiaPonto(r),r.situacao,r.observacoes,r.originais.join(" | ")]);
  const csv="\uFEFF"+[cab,...linhas].map(l=>l.map(escapeCsvPonto).join(";")).join("\r\n");
  const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download="Folha_Ponto_"+document.getElementById("attendanceCloseMonth").value+".csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
