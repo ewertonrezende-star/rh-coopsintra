@@ -876,7 +876,8 @@ let estadoFechoPonto = "aberto";
 function minutosPonto(v){if(!v)return null;const p=v.split(":").map(Number);return p.length>=2&&p.every(Number.isFinite)?p[0]*60+p[1]:null;}
 function totalDiaPonto(r){if(r.situacao!=="presente")return "—";const a=minutosPonto(r.entrada),b=minutosPonto(r.saida_almoco),c=minutosPonto(r.entrada_almoco),d=minutosPonto(r.saida);if([a,b,c,d].some(x=>x===null)||!(a<=b&&b<=c&&c<=d))return "—";const total=(b-a)+(d-c);return String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");}
 function escapeCsvPonto(v){
- const s=String(v??"");
+ let s=String(v??"");
+ if(/^[=+@\-\t\r]/.test(s))s="'"+s;
  return '"'+s.replace(/"/g,'""')+'"';
 }
 function formatarDataISO(d){
