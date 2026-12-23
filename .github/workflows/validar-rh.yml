@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - integracao-ponto-rh
+      - ponto-digital-pessoal
   pull_request:
     branches:
       - main
@@ -18,6 +19,7 @@ jobs:
           node-version: 22
       - name: Verificar sintaxe JavaScript
         run: node --check app.js
-      - name: Confirmar elementos da folha mensal
+      - name: Confirmar elementos do Ponto Digital
         run: |
-          node -e "const fs=require('fs'); const h=fs.readFileSync('index.html','utf8'); const ids=['attendanceCloseMonth','attendanceCloseTableWrap','attendancePrintMonth','attendanceAddDayButton']; for (const id of ids) { if (!h.includes('id=\"'+id+'\"')) { console.error('Elemento em falta: '+id); process.exit(1); } }"
+          node -e "const fs=require('fs'); const h=fs.readFileSync('index.html','utf8'); const ids=['attendanceMonthNav','attendanceMonth','attendanceList','attendanceOwnRequests','attendanceRhRequests']; for (const id of ids) { if (!h.includes('id=\"'+id+'\"')) { console.error('Elemento em falta: '+id); process.exit(1); } }"
+          node -e "const fs=require('fs'); const a=fs.readFileSync('app.js','utf8'); for (const term of ['saida_almoco','entrada_almoco','rh_ponto_pedidos','colaborador_id', 'batida']) { if (!a.includes(term)) { console.error('Regra em falta: '+term); process.exit(1); } }"
