@@ -70,3 +70,26 @@ WITH CHECK (EXISTS (
     AND c.ativo IS TRUE
     AND lower(coalesce(c.departamento,'')) LIKE '%escrit%'
 ));
+
+-- Publicar as duas tabelas para atualizações em tempo real, se a publicação existir.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime'
+        AND schemaname = 'public'
+        AND tablename = 'rh_ponto_digitais'
+    ) THEN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.rh_ponto_digitais;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime'
+        AND schemaname = 'public'
+        AND tablename = 'rh_ponto_horario_escritorio'
+    ) THEN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.rh_ponto_horario_escritorio;
+    END IF;
+  END IF;
+END $$;
