@@ -55,7 +55,7 @@
       <button data-page="leave"><span class="ico">◫</span> Afastamentos</button>
       <button data-page="holiday"><span class="ico">▦</span> Pedir férias</button>
       <button data-page="calendar"><span class="ico">▤</span> Calendário de férias</button>
-      <button data-page="requests"><span class="ico">☷</span> Os meus pedidos</button><button data-page="rh" id="rhNav" class="hidden"><span class="ico">✓</span> Gestão de pedidos RH</button>
+      <button data-page="requests"><span class="ico">☷</span> Os meus pedidos</button><button data-page="rh" id="rhNav" class="hidden"><span class="ico">✓</span> Gestão de pedidos</button>
     </nav>
     <div class="sidefoot">Os seus dados e documentos são privados.<br>COOPSINTRA RH</div>
   </aside>
@@ -83,24 +83,15 @@
       </section>
       <section id="page-attendance" class="hidden">
         <div class="heading"><div><div class="eyebrow">REGISTO DE PRESENÇAS</div><h1>Ponto Digital</h1><p>Consulte as quatro batidas de cada dia e peça um acerto quando necessário.</p></div></div>
+        <div id="officePunchPanel" class="office-punch-panel hidden"><div class="office-punch-heading"><div><div class="eyebrow">ESCRITÓRIO</div><h3>Marcação digital</h3><p>Use esta opção quando não conseguir utilizar o relógio físico.</p></div><span class="office-punch-origin">Registo digital</span></div><div id="officeScheduleSummary" class="office-schedule-summary">A carregar horário previsto...</div><div id="officePunchButtons" class="office-punch-buttons"><button type="button" data-office-punch="entrada">Entrada</button><button type="button" data-office-punch="saida_almoco">Saída almoço</button><button type="button" data-office-punch="entrada_almoco">Regresso almoço</button><button type="button" data-office-punch="saida">Saída</button></div><p class="attendance-footnote">Cada marcação fica registada com a data, hora e origem. Não altera os registos do ZKBio.</p></div>
         <div class="attendance-toolbar attendance-toolbar-simple">
           <div class="attendance-month-heading"><label for="attendanceMonthSelect">Selecionar mês</label><select id="attendanceMonthSelect" class="attendance-month-select" aria-label="Selecionar mês da folha de ponto"></select></div>
           <input id="attendanceMonth" type="hidden">
           <button type="button" class="secondary" id="attendanceRefresh">Atualizar</button>
         </div>
         <div id="attendanceSummary" class="attendance-summary" aria-live="polite"></div>
-        <div class="notice">A folha mostra apenas os seus registos. Os acertos são enviados ao RH para análise; as marcações originais do ZKBio são preservadas.</div>
+        <div class="notice">A folha mostra apenas os seus registos. Para consultar os pedidos de acerto enviados, abra «Os meus pedidos». As marcações originais do ZKBio são preservadas.</div>
         <div id="attendanceList" class="attendance-list"><div class="empty">A carregar marcações...</div></div>
-        <div class="section attendance-requests-section">
-          <div class="sectionhead"><h3>Os meus pedidos de acerto</h3></div>
-          <div id="attendanceOwnRequests" class="request-list"><div class="empty">A carregar pedidos...</div></div>
-        </div>
-        <section id="attendanceRhPanel" class="section hidden">
-          <div class="sectionhead"><div><h3>Pedidos de acerto para análise</h3><small>Área exclusiva de Recursos Humanos e Administração.</small></div><button type="button" class="secondary" id="attendanceRhRefresh">Atualizar</button></div>
-          <div id="attendanceRhRequests" class="request-list"><div class="empty">A carregar pedidos...</div></div>
-          
-
-        </section>
       </section>
       <section id="page-calendar" class="hidden">
         <div class="heading"><div><div class="eyebrow">PLANEAMENTO ANUAL</div><h1 id="calendarTitle">Calendário de férias</h1><p id="calendarSubtitle">Consulte os períodos de férias da sua área.</p></div><div class="field" style="min-width:145px"><label for="calendarYear">Ano</label><select id="calendarYear"><option value="2026">2026</option><option value="2027" selected>2027</option><option value="2028">2028</option></select></div></div>
@@ -114,7 +105,9 @@
         <div class="section calendar-periods"><div class="sectionhead"><h3>Períodos de férias do ano</h3><small id="calendarPeriodCount">Exemplos</small></div><div id="calendarPeriodList" class="calendar-period-list"></div></div>
         
       </section>
-      <section id="page-rh" class="hidden"><div class="heading"><div><div class="eyebrow">GESTÃO DE RECURSOS HUMANOS</div><h1>Pedidos dos colaboradores</h1><p>Consulte, analise e responda aos pedidos submetidos.</p></div></div><div class="section"><div class="sectionhead"><div><h3>Acessos dos colaboradores</h3><small>Gerar códigos individuais para o primeiro acesso.</small></div><button type="button" class="primary" id="gerarAtivacoesBtn">Gerar códigos de ativação</button></div><div id="codigosAtivacaoResultado" class="activation-codes-result" aria-live="polite"></div></div><div class="section"><div class="sectionhead"><h3>Pedidos recebidos</h3><small id="rhCount">A carregar...</small></div><div class="field" style="max-width:260px;margin-bottom:16px"><label for="rhFilter">Filtrar por estado</label><select id="rhFilter"><option value="pendente">Pendentes</option><option value="todos">Todos</option><option value="aprovado">Aprovados</option><option value="rejeitado">Rejeitados</option></select></div><div id="rhRequestsList" class="request-list"><div class="empty">A carregar pedidos...</div></div></div>
+      <section id="page-rh" class="hidden"><div class="heading"><div><div class="eyebrow">GESTÃO DE RECURSOS HUMANOS</div><h1>Gestão de pedidos</h1><p>Consulte e aprove todos os pedidos dos colaboradores, incluindo acertos de ponto.</p></div></div><div class="section"><div class="sectionhead"><div><h3>Acessos dos colaboradores</h3><small>Gerar códigos individuais para o primeiro acesso.</small></div><button type="button" class="primary" id="gerarAtivacoesBtn">Gerar códigos de ativação</button></div><div id="codigosAtivacaoResultado" class="activation-codes-result" aria-live="polite"></div></div><div class="section"><div class="sectionhead"><h3>Pedidos recebidos</h3><small id="rhCount">A carregar...</small></div><div class="field" style="max-width:260px;margin-bottom:16px"><label for="rhFilter">Filtrar por estado</label><select id="rhFilter"><option value="pendente">Pendentes</option><option value="todos">Todos</option><option value="aprovado">Aprovados</option><option value="rejeitado">Rejeitados</option></select></div><div id="rhRequestsList" class="request-list"><div class="empty">A carregar pedidos...</div></div></div>
+<section class="section"><div class="sectionhead"><div><h3>Pedidos de acerto de ponto</h3><small>Pedidos enviados pelos colaboradores, com a batida original, hora pretendida e justificação.</small></div><button type="button" class="secondary" id="rhPontoRefresh">Atualizar</button></div><div id="rhPontoRequests" class="request-list"><div class="empty">A carregar pedidos de ponto...</div></div></section>
+<section class="section"><div class="sectionhead"><div><h3>Horário do Escritório</h3><small>Horário previsto usado como referência na folha de ponto e na análise de atrasos.</small></div></div><form id="rhOfficeScheduleForm" class="rh-office-schedule-form"><div class="field"><label for="rhOfficeEntrada">Entrada</label><input id="rhOfficeEntrada" type="time" required></div><div class="field"><label for="rhOfficeSaidaAlmoco">Saída para almoço</label><input id="rhOfficeSaidaAlmoco" type="time" required></div><div class="field"><label for="rhOfficeEntradaAlmoco">Regresso do almoço</label><input id="rhOfficeEntradaAlmoco" type="time" required></div><div class="field"><label for="rhOfficeSaida">Saída</label><input id="rhOfficeSaida" type="time" required></div><div class="rh-office-schedule-actions"><button type="submit" class="primary" id="rhOfficeScheduleSave">Guardar horário</button></div><div id="rhOfficeScheduleFeedback" class="rh-office-schedule-feedback" aria-live="polite"></div></form></section>
 <section class="section rh-holiday-admin" id="rhHolidayAdmin">
  <div class="sectionhead"><div><h3>Gestão de saldo de férias</h3><small>Acrescente dias autorizados ao saldo anual de um colaborador.</small></div><span class="balance-icon">✦</span></div>
  <form id="rhHolidayAddForm" class="rh-holiday-form">
