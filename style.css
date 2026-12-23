@@ -757,9 +757,13 @@ body::after{z-index:-1!important}
  #page-attendance>.heading,#page-attendance>.attendance-toolbar,#page-attendance>#attendanceSummary,#page-attendance>.notice,#page-attendance>#attendanceList,#page-attendance>.attendance-requests-section,#attendanceRhPanel>.sectionhead,#attendanceRhRequests,.attendance-close-tools,.attendance-add-day,.attendance-close-footnote{display:none!important}
  .attendance-close-panel{display:block!important;border:0!important;padding:0!important;margin:0!important;background:#fff!important}
  .attendance-close-table-wrap,.attendance-table-scroll{overflow:visible!important}
- .attendance-close-table{font-size:9px!important;white-space:normal!important}
+ .attendance-close-table{font-size:9px!important;white-space:normal!important;width:100%!important;border-collapse:collapse!important}
+ .attendance-close-table thead{display:table-header-group!important}
+ .attendance-close-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
  .attendance-close-table th,.attendance-close-table td{padding:4px!important;border:1px solid #777!important}
  .attendance-close-table input,.attendance-close-table select{border:0!important;padding:0!important;appearance:none!important;background:transparent!important;color:#000!important}
  .attendance-close-table button{display:none!important}
  @page{size:landscape;margin:10mm}
 }
+.attendance-print-month{display:none}
+@media print{.attendance-print-month{display:block!important;font-weight:600;margin-top:4px}}
