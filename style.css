@@ -770,17 +770,14 @@ body::after{z-index:-1!important}
 
 
 /* Ponto Digital pessoal: mês selecionado e grelha diária de quatro batidas */
-.attendance-toolbar-simple{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
-.attendance-month-heading{display:flex;flex-direction:column;gap:3px;min-width:120px;color:#fff}
-.attendance-month-heading span{font-size:10px;text-transform:uppercase;letter-spacing:.08em;opacity:.75}
-.attendance-month-heading strong{font-size:15px}
-.attendance-month-nav{display:flex;align-items:center;gap:7px;overflow-x:auto;flex:1;min-width:180px;padding:4px 2px 9px;scrollbar-width:thin}
-.attendance-month-chip{flex:0 0 auto;padding:9px 13px;border:1px solid rgba(255,255,255,.32);border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:750;white-space:nowrap;cursor:pointer}
-.attendance-month-chip.active{background:#fff;color:#205b32;border-color:#fff;box-shadow:0 3px 12px rgba(0,0,0,.12)}
-.attendance-toolbar-simple>button{flex:0 0 auto}
+.attendance-toolbar-simple{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.attendance-month-heading{display:flex;flex-direction:column;gap:4px;min-width:230px;color:#fff}
+.attendance-month-heading label{font-size:10px;text-transform:uppercase;letter-spacing:.08em;font-weight:800;opacity:.85}
+.attendance-month-select{width:100%;min-height:39px;padding:8px 36px 8px 12px;border:1px solid rgba(255,255,255,.5);border-radius:9px;background:#fff;color:#205b32;font-size:13px;font-weight:750;cursor:pointer}
+.attendance-toolbar-simple>button{flex:0 0 auto;min-height:39px}
 .attendance-table-wrap{width:100%;overflow-x:auto;border:1px solid #dfe8e1;border-radius:13px;background:rgba(255,255,255,.96)}
 .attendance-digital-table{width:100%;border-collapse:collapse;min-width:650px;color:#203b2a;font-size:13px}
-.attendance-digital-table th,.attendance-digital-table td{padding:10px 12px;border-bottom:1px solid #e8eee9;text-align:center;vertical-align:middle}
+.attendance-digital-table th,.attendance-digital-table td{padding:5px 8px;border-bottom:1px solid #e8eee9;text-align:center;vertical-align:middle}
 .attendance-digital-table th{position:sticky;top:0;background:#edf4ee;color:#244b30;font-size:11px;font-weight:850;white-space:nowrap}
 .attendance-digital-table td:first-child{text-align:left;min-width:76px}
 .attendance-digital-table td:first-child strong{display:block;font-size:16px;color:#205b32}
@@ -788,18 +785,17 @@ body::after{z-index:-1!important}
 .attendance-digital-table tr.today{background:#f1f8f2}
 .attendance-digital-table td>strong{display:block;font-size:16px;color:#205b32;font-variant-numeric:tabular-nums}
 .attendance-digital-table td>strong.missing-time{color:#b16b19}
-.attendance-cell-status{display:block;margin:3px 0;color:#7a887e;font-size:9px}
+.attendance-cell-status{display:block;margin:1px 0;color:#7a887e;font-size:9px}
 .attendance-cell-status.pending{color:#9a6814;font-weight:800}
 .attendance-cell-status.approved{color:#176b35;font-weight:800}
 .attendance-cell-status.missing{color:#b16b19}
-.attendance-cell-edit{margin-top:5px;padding:5px 8px;border:1px solid #cbd9ce;border-radius:7px;background:#fff;color:#216438;font-size:10px;font-weight:750;cursor:pointer}
+.attendance-cell-edit{margin-top:2px;padding:3px 6px;border:1px solid #cbd9ce;border-radius:7px;background:#fff;color:#216438;font-size:10px;font-weight:750;cursor:pointer}
 .attendance-cell-edit:disabled{opacity:.7;cursor:default;background:#fff5df;color:#8a641c}
 .attendance-footnote{margin:10px 2px 0;color:#718077;font-size:11px}
 @media(max-width:650px){
  .attendance-toolbar-simple{align-items:stretch;gap:8px}
- .attendance-month-heading{width:100%}
- .attendance-month-nav{order:2;width:100%;flex-basis:100%}
- .attendance-toolbar-simple>button{order:3;width:100%}
+ .attendance-month-heading{width:100%;min-width:0}
+  .attendance-toolbar-simple>button{order:3;width:100%}
  .attendance-digital-table{min-width:600px}
  .attendance-digital-table th,.attendance-digital-table td{padding:8px 7px}
  .attendance-cell-edit{font-size:9px;padding:5px 6px}
