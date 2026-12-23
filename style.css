@@ -728,3 +728,38 @@ body::after{z-index:-1!important}
 .attendance-stat span{font-size:11px;color:#718077}
 .attendance-punch>div small{display:block}
 @media(max-width:600px){.attendance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.attendance-toolbar .field{min-width:100%}}
+
+/* Folha mensal de ponto — conferência e impressão */
+.attendance-close-panel{margin-top:24px;padding:18px;border:1px solid #dfe8e1;border-radius:15px;background:rgba(255,255,255,.92);color:#203b2a}
+.attendance-close-tools{display:flex;align-items:end;flex-wrap:wrap;gap:9px;margin:14px 0}
+.attendance-close-tools .field{margin:0;min-width:170px}
+.attendance-add-day{margin:18px 0;padding:14px;border:1px solid #dfe8e1;border-radius:12px;background:#f7faf7}
+.attendance-add-day>strong{display:block;margin-bottom:12px;font-size:13px}
+.attendance-add-grid{display:grid;grid-template-columns:1.2fr .8fr .8fr 1.4fr auto;align-items:end;gap:10px}
+.attendance-add-grid .field{margin:0;min-width:0}
+.attendance-add-grid input,.attendance-add-grid select{width:100%;min-width:0;box-sizing:border-box}
+.attendance-close-table-wrap{width:100%;overflow-x:auto}
+.attendance-table-scroll{width:100%;overflow:auto}
+.attendance-close-table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+.attendance-close-table th,.attendance-close-table td{border:1px solid #d7e1d9;padding:7px 8px;text-align:left;vertical-align:middle}
+.attendance-close-table th{background:#edf4ee;color:#244b30;font-weight:800}
+.attendance-close-table td small{display:block;color:#718077;font-size:10px;margin-top:3px;white-space:normal;max-width:180px}
+.attendance-close-table input,.attendance-close-table select{width:100%;min-width:82px;box-sizing:border-box;padding:6px;border:1px solid #cbd8ce;border-radius:6px;background:#fff;color:#203b2a;font:inherit}
+.attendance-close-table td:nth-child(1){min-width:145px}
+.attendance-close-table td:nth-child(8){min-width:150px}
+.attendance-close-table button{padding:7px 10px;font-size:11px}
+.attendance-close-footnote{font-size:11px;color:#718077;margin:12px 0 0}
+@media(max-width:850px){.attendance-add-grid{grid-template-columns:1fr 1fr}.attendance-add-grid .field:nth-child(4){grid-column:1/-1}.attendance-add-grid button{width:100%}}
+@media print{
+ body *{visibility:hidden!important}
+ #page-attendance,#page-attendance *{visibility:visible!important}
+ #page-attendance{position:absolute!important;left:0!important;top:0!important;width:100%!important;padding:0!important;margin:0!important;background:#fff!important}
+ #page-attendance>.heading,#page-attendance>.attendance-toolbar,#page-attendance>#attendanceSummary,#page-attendance>.notice,#page-attendance>#attendanceList,#page-attendance>.attendance-requests-section,#attendanceRhPanel>.sectionhead,#attendanceRhRequests,.attendance-close-tools,.attendance-add-day,.attendance-close-footnote{display:none!important}
+ .attendance-close-panel{display:block!important;border:0!important;padding:0!important;margin:0!important;background:#fff!important}
+ .attendance-close-table-wrap,.attendance-table-scroll{overflow:visible!important}
+ .attendance-close-table{font-size:9px!important;white-space:normal!important}
+ .attendance-close-table th,.attendance-close-table td{padding:4px!important;border:1px solid #777!important}
+ .attendance-close-table input,.attendance-close-table select{border:0!important;padding:0!important;appearance:none!important;background:transparent!important;color:#000!important}
+ .attendance-close-table button{display:none!important}
+ @page{size:landscape;margin:10mm}
+}
