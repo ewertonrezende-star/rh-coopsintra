@@ -1,7 +1,7 @@
 // Funcionalidades da aplicação RH-Coopsintra.
 const sb = window.sb;
 
-const labels={home:"Início",attendance:"Ajuste de Ponto",calendar:"Calendário de férias",absence:"Justificar falta",late:"Justificar atraso",certificate:"Enviar atestado",leave:"Registar afastamento",holiday:"Pedir férias",requests:"Os meus pedidos"};
+const labels={home:"Início",attendance:"Ponto Digital",calendar:"Calendário de férias",absence:"Justificar falta",late:"Justificar atraso",certificate:"Enviar atestado",leave:"Registar afastamento",holiday:"Pedir férias",requests:"Os meus pedidos"};
 const definitions={
 absence:{title:"Justificação de falta",subtitle:"Indique o dia ou período da ausência e o motivo. Se tiver um comprovativo, pode anexá-lo.",fields:[["Data da falta","date","date",true],["Período","select","periodo",true,["Dia completo","Manhã","Tarde","Outro"]],["Motivo","select","motivo",true,["D - Dispensa","N - Nojo","d - Doença","B - Baixa","B.S. - Baixa Seguro","L.P. - Licença Paternidade"]],["Descrição","textarea","descricao",true],["Anexo de justificação (opcional)","file","ficheiro",false]]},
 late:{title:"Justificação de atraso",subtitle:"Registe a data, hora e motivo do atraso.",fields:[["Data","date","date",true],["Hora de entrada prevista","time","hora_prevista",true],["Hora de entrada efetiva","time","hora_real",true],["Motivo","textarea","motivo",true]]},
