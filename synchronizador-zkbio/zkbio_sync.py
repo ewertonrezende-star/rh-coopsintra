@@ -133,6 +133,30 @@ def filter_transactions_to_window(rows, start_time, end_time):
     print(f"Registos dentro dos últimos 3 meses: {len(kept)}; fora do intervalo excluídos: {len(rows) - len(kept)}")
     return kept
 
+# Códigos de teste eliminados do ZKBio; nunca devem ser associados a colaboradores.
+CODIGOS_TESTE_IGNORADOS = {"99999", "999999", "10000"}
+
+
+def excluir_codigos_teste(rows):
+    ignorados = [
+        row for row in rows
+        if str(row.get("emp_code", "")).strip().lstrip("0") in {
+            codigo.lstrip("0") for codigo in CODIGOS_TESTE_IGNORADOS
+        }
+    ]
+    if ignorados:
+        codigos = sorted({str(row.get("emp_code", "")).strip() for row in ignorados})
+        print(
+            f"Marcações de códigos de teste ignoradas: {len(ignorados)} "
+            f"(códigos: {', '.join(codigos)})."
+        )
+    return [
+        row for row in rows
+        if str(row.get("emp_code", "")).strip().lstrip("0") not in {
+            codigo.lstrip("0") for codigo in CODIGOS_TESTE_IGNORADOS
+        }
+    ]
+
 
 def to_supabase_timestamp(value):
     if not value:
@@ -277,6 +301,7 @@ def main():
 
     rows, expected_count = fetch_all_transactions(base_url, token, start_time, end_time, page_size)
     rows = filter_transactions_to_window(rows, start_time, end_time)
+    rows = excluir_codigos_teste(rows)
     normalized = [normalize(row) for row in rows]
 
     # Remove duplicados dentro da própria resposta, mantendo o registo mais recente.
