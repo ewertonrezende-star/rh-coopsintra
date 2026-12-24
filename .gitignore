@@ -1,0 +1,11 @@
+# Credenciais locais — nunca publicar no GitHub
+.env
+**/.env
+
+# Estado incremental local do sincronizador ZKBio
+sync_state.json
+synchronizador-zkbio/sync_state.json
+
+# Ficheiros temporários Python
+__pycache__/
+*.py[cod]
