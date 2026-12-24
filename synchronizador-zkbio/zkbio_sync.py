@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
 ENV_FILE = ROOT / ".env"
+STATE_FILE = ROOT / "sync_state.json"
 
 
 def load_env():
@@ -130,7 +131,7 @@ def filter_transactions_to_window(rows, start_time, end_time):
             "Datas recebidas da API: "
             f"{min(dates):%Y-%m-%d %H:%M:%S} até {max(dates):%Y-%m-%d %H:%M:%S}"
         )
-    print(f"Registos dentro dos últimos 3 meses: {len(kept)}; fora do intervalo excluídos: {len(rows) - len(kept)}")
+    print(f"Registos dentro do intervalo consultado: {len(kept)}; fora do intervalo excluídos: {len(rows) - len(kept)}")
     return kept
 
 # Códigos de teste eliminados do ZKBio; nunca devem ser associados a colaboradores.
@@ -291,9 +292,39 @@ def three_calendar_months_ago(reference):
     return reference.replace(year=year, month=month, day=day, microsecond=0)
 
 
+def load_sync_state():
+    if not STATE_FILE.exists():
+        return None
+    try:
+        state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        value = state.get("last_successful_sync")
+        if not value:
+            raise ValueError("campo last_successful_sync em falta")
+        parsed = datetime.fromisoformat(value)
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone().replace(tzinfo=None)
+        return parsed
+    except Exception as exc:
+        raise RuntimeError(
+            f"Estado incremental inválido em {STATE_FILE}: {exc}. "
+            "Não foi feita qualquer gravação. Corrija ou renomeie o ficheiro de estado."
+        ) from exc
+
+
+def save_sync_state(sync_time):
+    payload = {
+        "last_successful_sync": sync_time.isoformat(sep=" ", timespec="seconds"),
+        "updated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
+    temporary = STATE_FILE.with_suffix(".tmp")
+    temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    temporary.replace(STATE_FILE)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Sincroniza marcações ZKBio Time para Supabase.")
     parser.add_argument("--apply", action="store_true", help="Grava efetivamente os registos no Supabase. Sem esta opção, executa apenas diagnóstico.")
+    parser.add_argument("--reset-state", action="store_true", help="Ignora o estado incremental e volta a consultar os últimos 3 meses; só grava o novo estado com --apply.")
     args = parser.parse_args()
 
     load_env()
@@ -305,13 +336,22 @@ def main():
     page_size = int(os.getenv("ZK_PAGE_SIZE", "100"))
     batch_size = int(os.getenv("SUPABASE_BATCH_SIZE", "500"))
 
-    # A cada execução, limitar obrigatoriamente a consulta aos últimos 3 meses.
-    # Não depende de sync_state.json nem de qualquer estado anterior.
-    end = datetime.now()
-    start = three_calendar_months_ago(end)
+    # Primeira execução: importar os últimos 3 meses.
+    # Execuções seguintes: retomar do último sucesso com sobreposição configurável.
+    end = datetime.now().replace(microsecond=0)
+    last_success = None if args.reset_state else load_sync_state()
+    overlap_days = max(1, int(os.getenv("SYNC_OVERLAP_DAYS", "3")))
+    if last_success is None:
+        start = three_calendar_months_ago(end)
+        print("Primeira sincronização: janela inicial dos últimos 3 meses.")
+    else:
+        start = last_success - timedelta(days=overlap_days)
+        print(
+            "Sincronização incremental: desde "
+            f"{last_success:%Y-%m-%d %H:%M:%S}, com {overlap_days} dias de sobreposição."
+        )
     start_time = start.strftime("%Y-%m-%d %H:%M:%S")
     end_time = end.strftime("%Y-%m-%d %H:%M:%S")
-    print("Janela fixa: últimos 3 meses (estado anterior ignorado).")
     print(f"Intervalo ZKBio: {start_time} até {end_time}")
     print("A autenticar no ZKBio Time...")
     token = zkbio_token(base_url, username, password)
@@ -365,6 +405,10 @@ def main():
     if normalized:
         upsert_supabase(normalized, supabase_url, service_key, batch_size)
 
+    # Só avançar o ponto de controlo depois de todas as páginas e lotes concluídos.
+    # Se uma execução falhar a meio, a próxima repete a janela e o upsert evita duplicados.
+    save_sync_state(end)
+    print(f"Estado incremental atualizado: {end_time}")
     print("Sincronização concluída com sucesso.")
 
 

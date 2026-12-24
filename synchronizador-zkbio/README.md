@@ -8,11 +8,11 @@ O ZKBio é consultado apenas em leitura. O sincronizador não altera nem elimina
 - Windows com Python 3.10 ou superior.
 - A máquina tem de conseguir abrir `http://192.168.1.29:9091`.
 - Credenciais de consulta da API ZKBio.
-- Chave **service_role** do projeto Supabase (guardar apenas no ficheiro local `.env`; nunca publicar nem partilhar).
+- Chave **service_role** do projeto Supabase, guardada apenas no ficheiro local `.env`. Nunca publicar nem partilhar essa chave.
 
 ## Preparação
 
-1. Copiar a pasta `synchronizador-zkbio` para o computador que tem acesso à rede do ZKBio.
+1. Copiar a pasta `synchronizador-zkbio` para o computador ou servidor que tenha acesso à rede do ZKBio.
 2. Copiar `.env.example` para um ficheiro chamado `.env`.
 3. Preencher `ZK_USERNAME`, `ZK_PASSWORD` e `SUPABASE_SERVICE_ROLE_KEY`.
 4. Abrir PowerShell nessa pasta.
@@ -23,9 +23,9 @@ O ZKBio é consultado apenas em leitura. O sincronizador não altera nem elimina
 python .\zkbio_sync.py
 ```
 
-O teste autentica e consulta automaticamente os últimos 3 meses de calendário, calculados pela data do computador. Não grava no Supabase.
+O teste autentica, consulta os últimos 3 meses na primeira execução e valida a associação dos colaboradores. Não grava no Supabase nem cria o estado incremental.
 
-## Importação inicial
+## Primeira importação
 
 Depois de confirmar que o teste terminou sem erros:
 
@@ -33,23 +33,35 @@ Depois de confirmar que o teste terminou sem erros:
 python .\zkbio_sync.py --apply
 ```
 
-A importação é paginada. O identificador externo do ZKBio é usado para evitar duplicações. O estado local só é atualizado depois de uma sincronização concluída.
+A importação é paginada. O identificador externo do ZKBio evita duplicações. No final de uma execução concluída com sucesso, é criado o ficheiro local `sync_state.json`.
 
-## Atualizações seguintes
+## Sincronização incremental
 
-**Comportamento da versão atual:** cada execução volta a consultar os últimos 3 meses (não utiliza estado incremental local). O upsert pelo identificador externo evita duplicações, mas executar a cada 5 minutos volta a descarregar e verificar todo esse período.
+- Primeira execução: consulta os últimos 3 meses.
+- Execuções seguintes: consultam a partir do último sucesso, recuando 3 dias por segurança (`SYNC_OVERLAP_DAYS=3`).
+- O upsert por identificador externo torna a repetição da janela segura e evita duplicações.
+- O estado só avança depois de todas as páginas serem lidas e todos os lotes serem gravados. Se houver erro, a próxima execução repete a janela anterior.
+- `sync_state.json` é local e está excluído do Git.
 
-Para automatizar, configurar o Agendador de Tarefas do Windows com uma frequência adequada à operação. **Não configurar de 5 em 5 minutos nesta versão**, porque cada execução consulta novamente os últimos 3 meses. A sincronização incremental deverá ser implementada e validada antes de uma frequência tão curta. Quando essa versão estiver pronta, os parâmetros do Agendador serão:
+## Automatizar no Windows
 
-- Programa: caminho completo para `python.exe`
-- Argumentos: caminho completo para `zkbio_sync.py` seguido de `--apply`
-- Iniciar em: caminho completo da pasta `synchronizador-zkbio`
+Depois de a primeira importação com `--apply` terminar sem erros, criar uma tarefa no **Agendador de Tarefas do Windows**:
 
-A máquina tem de permanecer ligada e com acesso à rede do ZKBio.
+- Acionador principal: **Ao iniciar o computador**, repetir a tarefa a cada **5 minutos**, indefinidamente. Assim, a primeira execução acontece quando a máquina arranca e as seguintes recuperam qualquer intervalo em falta.
+- Programa: caminho completo para `python.exe`.
+- Argumentos: caminho completo para `zkbio_sync.py` seguido de `--apply`.
+- Iniciar em: caminho completo da pasta `synchronizador-zkbio`.
+- Ativar **Executar quer o utilizador tenha sessão iniciada ou não** (o Windows poderá pedir a palavra-passe da conta).
+- Ativar **Executar com privilégios mais elevados**, se necessário para a rede local.
+- Não permitir que duas instâncias da tarefa sejam executadas em simultâneo.
+- Configurar para reiniciar após falha.
 
-## Segurança
+**A máquina que executa a tarefa tem de permanecer ligada, sem suspensão, e com acesso à rede local do ZKBio.** Pode ser o próprio servidor/computador onde o ZKBio está acessível; não precisa ser o computador de quem consulta o módulo RH.
+
+## Segurança e limites
 
 - Não colocar o ficheiro `.env` no GitHub.
-- Não usar a chave anon/publishable do Supabase para esta tarefa. O sincronizador precisa de uma chave service_role, mantida exclusivamente na máquina local.
+- Não usar a chave anon/publishable do Supabase. O sincronizador precisa da chave service_role, mantida exclusivamente na máquina local.
 - Não partilhar passwords, JWT ou chaves Supabase em mensagens.
 - A sincronização é unidirecional: ZKBio → Supabase.
+- O Realtime do Supabase continua a tratar da atualização da interface RH depois de as marcações chegarem à base de dados.
