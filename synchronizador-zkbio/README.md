@@ -47,11 +47,12 @@ A importação é paginada. O identificador externo do ZKBio evita duplicações
 
 Depois de a primeira importação com `--apply` terminar sem erros, criar uma tarefa no **Agendador de Tarefas do Windows**:
 
-- Acionador: diariamente, repetir a tarefa a cada **5 minutos**, indefinidamente.
+- Acionador principal: **Ao iniciar o computador**, repetir a tarefa a cada **5 minutos**, indefinidamente. Assim, a primeira execução acontece quando a máquina arranca e as seguintes recuperam qualquer intervalo em falta.
 - Programa: caminho completo para `python.exe`.
 - Argumentos: caminho completo para `zkbio_sync.py` seguido de `--apply`.
 - Iniciar em: caminho completo da pasta `synchronizador-zkbio`.
-- Ativar execução mesmo sem sessão iniciada, se a política do Windows permitir.
+- Ativar **Executar quer o utilizador tenha sessão iniciada ou não** (o Windows poderá pedir a palavra-passe da conta).
+- Ativar **Executar com privilégios mais elevados**, se necessário para a rede local.
 - Não permitir que duas instâncias da tarefa sejam executadas em simultâneo.
 - Configurar para reiniciar após falha.
 
