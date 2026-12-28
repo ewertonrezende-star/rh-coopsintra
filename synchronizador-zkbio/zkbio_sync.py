@@ -142,7 +142,7 @@ CODIGOS_TESTE_IGNORADOS = {"99999", "999999", "10000"}
 MATRICULAS_ATIVAS_ESPERADAS = {
     "09", "10", "135", "151", "158", "167", "174", "177", "179", "182",
     "185", "188", "190", "191", "192", "193", "195", "198", "199", "200",
-    "3", "42", "43", "53", "55", "60", "68", "96",
+    "3", "43", "53", "55", "60", "68", "96",
 }
 
 
@@ -381,14 +381,14 @@ def main():
         encontradas = set(colaboradores)
         em_falta = sorted(esperadas - encontradas)
         inesperadas = sorted(encontradas - esperadas)
-        if em_falta or inesperadas or len(colaboradores) != 28:
+        if em_falta or inesperadas or len(colaboradores) != 27:
             detalhes = []
             if em_falta:
                 detalhes.append("em falta: " + ", ".join(em_falta))
             if inesperadas:
                 detalhes.append("ativas não previstas: " + ", ".join(inesperadas))
             raise RuntimeError(
-                "A lista de colaboradores ativos no Supabase não coincide com os 28 confirmados. "
+                "A lista de colaboradores ativos no Supabase não coincide com os 27 confirmados. "
                 + "; ".join(detalhes)
                 + ". Nenhuma marcação foi enviada."
             )
