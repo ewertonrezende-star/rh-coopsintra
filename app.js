@@ -186,7 +186,7 @@ async function carregarPedidosRH(){
    const documentosHTML=docsPedido.length?'<div class="document-list"><b>Documento anexado</b>'+docsPedido.map(d=>'<button type="button" class="secondary document-open" data-open-document data-path="'+escaparHTML(d.caminho_storage)+'">Abrir '+escaparHTML(d.nome_ficheiro)+'</button>').join("")+'</div>':(p.tipo==="documento"?'<div class="request-meta">Ainda não existe ficheiro associado a este pedido.</div>':"");
    const estado=["pendente","aprovado","rejeitado"].includes(p.estado)?p.estado:"pendente";
    const editorFerias=p.tipo==="ferias"?'<div class="rh-date-tools"><details class="calendar-menu"><summary aria-label="Mais opções">⋮</summary><div class="calendar-menu-pop"><button type="button" data-open-rh-edit="'+p.id+'">Editar</button><button type="button" class="danger-menu" data-delete-request="'+p.id+'">Eliminar</button></div></details><div class="rh-date-editor hidden" id="rhEditor-'+p.id+'"><label for="inicio-'+p.id+'">Data de início</label><input type="date" id="inicio-'+p.id+'" value="'+escaparHTML(p.data_inicio||"")+'"><label for="fim-'+p.id+'">Data de fim</label><input type="date" id="fim-'+p.id+'" value="'+escaparHTML(p.data_fim||"")+'"><div class="calendar-edit-actions"><button class="secondary" type="button" data-cancel-rh-edit="'+p.id+'">Cancelar</button><button class="primary" type="button" data-save-dates="'+p.id+'">Gravar</button></div></div></div>':"";
-   return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-person">'+escaparHTML(pessoa.nome)+' · Matrícula '+escaparHTML(pessoa.matricula)+'</div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio?" · "+escaparHTML(p.hora_inicio.slice(0,5)):"")+(p.hora_fim?" – "+escaparHTML(p.hora_fim.slice(0,5)):"")+'</div>'+editorFerias+'<div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+documentosHTML+'<label for="resposta-'+p.id+'">Resposta / observações para o colaborador</label><textarea class="rh-reply" id="resposta-'+p.id+'" placeholder="Escreva uma resposta (opcional)">'+escaparHTML(p.resposta_rh||"")+'</textarea><div class="rh-actions">'+(estado==="pendente"?'<button class="primary" type="button" data-decide="aprovado" data-id="'+p.id+'">Aprovar</button><button class="secondary" type="button" data-decide="rejeitado" data-id="'+p.id+'">Rejeitar</button>':'<button class="secondary" type="button" data-save="'+p.id+'">Guardar resposta</button>')+'</div></article>';
+   return '<article class="request-card"><div class="request-top"><span class="request-title">'+escaparHTML(nomeTipo(p.tipo))+'</span><span class="status-pill status-'+estado+'">'+escaparHTML(estado)+'</span></div><div class="request-person">'+escaparHTML(pessoa.nome)+' · Matrícula '+escaparHTML(pessoa.matricula)+'</div><div class="request-meta">'+escaparHTML(resumoDatas(p))+(p.hora_inicio?" · "+escaparHTML(p.hora_inicio.slice(0,5)):"")+(p.hora_fim?" – "+escaparHTML(p.hora_fim.slice(0,5)):"")+'</div>'+editorFerias+'<div><b>Motivo:</b> '+escaparHTML(p.motivo)+'</div>'+(p.observacoes?'<div class="request-meta">'+escaparHTML(p.observacoes).replace(/\n/g,"<br>")+'</div>':"")+documentosHTML+'<label for="resposta-'+p.id+'">Resposta / observações para o colaborador</label><textarea class="rh-reply" id="resposta-'+p.id+'" placeholder="Escreva uma resposta (opcional)">'+escaparHTML(p.resposta_rh||"")+'</textarea><div class="rh-actions"><button class="secondary" type="button" data-save="'+p.id+'">Guardar resposta</button>'+(estado==="pendente"?'<button class="primary" type="button" data-decide="aprovado" data-id="'+p.id+'">Aprovar</button><button class="secondary" type="button" data-decide="rejeitado" data-id="'+p.id+'">Rejeitar</button>':"")+'</div></article>';
   }).join("");
   ligarBotoesDocumentos(alvo);
   alvo.querySelectorAll("[data-decide]").forEach(btn=>btn.addEventListener("click",()=>decidirPedido(btn.dataset.id,btn.dataset.decide)));
@@ -263,11 +263,20 @@ async function guardarDatasFerias(id,origem="rh"){
  }
 }
 async function guardarResposta(id){
+ if(!["rh","superadmin"].includes(currentProfile?.perfil)){toast("Não tem permissões para responder a pedidos.");return;}
  const resposta=document.getElementById("resposta-"+id)?.value.trim()||null;
- const {data:{user}}=await sb.auth.getUser();
- const {error}=await sb.from("rh_pedidos").update({resposta_rh:resposta,decidido_por:currentProfile.id,decidido_em:new Date().toISOString()}).eq("id",id);
- if(error){toast("Não foi possível guardar a resposta: "+error.message);return;}
- toast("Resposta guardada.");carregarPedidosRH();
+ try{
+  const {data:{user},error:userError}=await sb.auth.getUser();
+  if(userError||!user)throw new Error("A sessão expirou. Saia e entre novamente.");
+  const {data,error}=await sb.from("rh_pedidos")
+   .update({resposta_rh:resposta})
+   .eq("id",id)
+   .select("id,resposta_rh").maybeSingle();
+  if(error)throw error;
+  if(!data)throw new Error("Não foi possível guardar a resposta. Confirme se o pedido ainda existe e se tem permissões.");
+  toast("Resposta guardada. O pedido mantém o estado atual.");
+  await carregarPedidosRH();
+ }catch(err){toast("Não foi possível guardar a resposta: "+(err.message||"erro desconhecido"));}
 }
 
 
