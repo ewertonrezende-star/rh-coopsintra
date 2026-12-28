@@ -32,13 +32,14 @@
       const { data, error } = await sb.functions.invoke("ativar-conta", {
         body: {
           matricula: byId("ativarMatricula").value.trim(),
-          codigo: byId("ativarCodigo").value.trim(),
+          codigo: byId("ativarCodigo").value.trim().toUpperCase(),
           password: byId("ativarPassword").value
         }
       });
-      if (error) throw error;
-      if (!data?.sucesso) throw new Error(data?.erro || "Não foi possível ativar a conta.");
-      result.textContent = "Conta ativada. Já pode entrar com a sua matrícula e a nova palavra-passe.";
+      if (error) throw new Error(data?.error || error.message || "Não foi possível ativar a conta.");
+      // A Edge Function responde com "success" (não "sucesso").
+      if (data?.success !== true) throw new Error(data?.error || data?.message || "Não foi possível ativar a conta.");
+      result.textContent = data.message || "Conta ativada. Já pode entrar com a sua matrícula e a nova palavra-passe.";
       byId("ativacaoForm").reset();
     } catch (error) {
       result.textContent = error.message || "Erro ao ativar a conta.";
@@ -56,31 +57,49 @@
     output.textContent = "";
     try {
       const { data, error } = await sb.functions.invoke("gerar-ativacoes", { body: {} });
-      if (error) throw error;
-      if (!data || !Array.isArray(data.codigos)) throw new Error(data?.erro || data?.error || "Resposta inválida.");
-      if (!data.codigos.length) {
+      if (error) throw new Error(data?.error || error.message || "Não foi possível gerar os códigos.");
+      // A Edge Function devolve a lista no campo "ativacoes".
+      if (!data || !Array.isArray(data.ativacoes)) {
+        throw new Error(data?.error || "Resposta inválida ao gerar códigos de ativação.");
+      }
+      if (!data.ativacoes.length) {
         output.textContent = "Não existem colaboradores ativos sem conta. Todos já têm acesso associado.";
         return;
       }
+
       const table = document.createElement("table");
       table.className = "activation-codes-table";
       const head = document.createElement("tr");
       ["Matrícula", "Colaborador", "Perfil", "Código", "Validade"].forEach((label) => {
-        const th = document.createElement("th"); th.textContent = label; head.appendChild(th);
+        const th = document.createElement("th");
+        th.textContent = label;
+        head.appendChild(th);
       });
-      const thead = document.createElement("thead"); thead.appendChild(head); table.appendChild(thead);
+      const thead = document.createElement("thead");
+      thead.appendChild(head);
+      table.appendChild(thead);
+
       const tbody = document.createElement("tbody");
-      data.codigos.forEach((item) => {
+      data.ativacoes.forEach((item) => {
         const tr = document.createElement("tr");
-        [item.matricula, item.nome, item.perfil, item.codigo, new Date(item.expira_em).toLocaleString("pt-PT")].forEach((value) => {
-          const td = document.createElement("td"); td.textContent = String(value ?? ""); tr.appendChild(td);
+        [
+          item.matricula,
+          item.nome,
+          item.perfil,
+          item.codigo,
+          item.expira_em ? new Date(item.expira_em).toLocaleString("pt-PT") : ""
+        ].forEach((value) => {
+          const td = document.createElement("td");
+          td.textContent = String(value ?? "");
+          tr.appendChild(td);
         });
         tbody.appendChild(tr);
       });
       table.appendChild(tbody);
       output.appendChild(table);
+
       const note = document.createElement("p");
-      note.textContent = "Guarde ou imprima esta lista agora. Os códigos só são apresentados nesta operação e cada um só pode ser utilizado uma vez.";
+      note.textContent = data.aviso || "Guarde esta lista agora. Os códigos são apresentados apenas nesta operação e cada um só pode ser utilizado uma vez. Entregue cada código apenas ao respetivo colaborador, por canal privado.";
       output.appendChild(note);
     } catch (error) {
       output.textContent = error.message || "Não foi possível gerar os códigos.";
