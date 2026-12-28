@@ -811,6 +811,16 @@ function feriadosCoopsintra(ano){
  feriados.set(iso(corpo),"Corpo de Deus");
  return feriados;
 }
+function diaDescansoCoopsintra(data,departamento){
+ const partes=String(data||'').split('-').map(Number);
+ if(partes.length!==3||partes.some(n=>!Number.isFinite(n)))return false;
+ const semana=new Date(partes[0],partes[1]-1,partes[2]).getDay();
+ const setor=String(departamento||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const loja=setor.includes('loja');
+ // Todas as unidades descansam ao domingo; apenas as lojas trabalham ao sábado.
+ return semana===0||(semana===6&&!loja);
+}
+
 function renderNavegacaoMesPonto(){
  const select=document.getElementById("attendanceMonthSelect"),input=document.getElementById("attendanceMonth");
  if(!select||!input)return;
@@ -873,11 +883,11 @@ async function carregarMarcacoesPonto(){
   const totalDias=new Date(ano,numero,0).getDate(),linhas=[],feriados=feriadosCoopsintra(ano);
   let completos=0,semBatidas=0;
   for(let diaNum=1;diaNum<=totalDias;diaNum++){
-   const dia=mes+"-"+String(diaNum).padStart(2,"0"),feriado=feriados.get(dia)||null,lista=(porDia.get(dia)||[]).slice().sort((a,b)=>String(a.punch_time).localeCompare(String(b.punch_time)));
+   const dia=mes+"-"+String(diaNum).padStart(2,"0"),feriado=feriados.get(dia)||null,descanso=diaDescansoCoopsintra(dia,currentProfile.departamento),lista=(porDia.get(dia)||[]).slice().sort((a,b)=>String(a.punch_time).localeCompare(String(b.punch_time)));
    const distintas=[];
    lista.forEach(p=>{const ultima=distintas[distintas.length-1];if(!ultima||Date.parse(p.punch_time)-Date.parse(ultima.punch_time)>60000)distintas.push(p);});
-   // Um feriado não é contado como dia sem marcações/possível falta.
-   if(!feriado&&!lista.length&&!ajustes.some(p=>p.data_marcacao===dia&&p.estado==="aprovado"))semBatidas++;
+   // Feriados e dias de descanso do setor não contam como dias sem marcações.
+   if(!feriado&&!descanso&&!lista.length&&!ajustes.some(p=>p.data_marcacao===dia&&p.estado==="aprovado"))semBatidas++;
    // Um acerto aprovado passa a ser uma marca efetiva na sua hora real.
    // Se corrigiu uma marca existente, substitui a original; se foi esquecimento,
    // acrescenta a nova marca e ordena todas cronologicamente.
@@ -896,18 +906,19 @@ async function carregarMarcacoesPonto(){
    const valores=marcacoes.map(m=>m?.hora||"");
    if(valores.every(Boolean))completos++;
    const diaSemana=new Intl.DateTimeFormat("pt-PT",{weekday:"short"}).format(new Date(ano,numero-1,diaNum));
-   linhas.push({dia,slots,marcacoes,valores,diaSemana,feriado,aprovados,pendentes});
+   linhas.push({dia,slots,marcacoes,valores,diaSemana,feriado,descanso,temMarcacoes:lista.length>0,diaComAcerto:ajustes.some(p=>p.data_marcacao===dia&&p.estado==="aprovado"),aprovados,pendentes});
   }
   if(resumo)resumo.innerHTML=
    '<div class="attendance-stat"><strong>'+completos+'</strong><span>Dias com 4 batidas</span></div>'+
    '<div class="attendance-stat"><strong>'+semBatidas+'</strong><span>Dias sem marcações</span></div>'+
    '<div class="attendance-stat"><strong>'+ajustes.filter(p=>p.estado==="pendente").length+'</strong><span>Acertos pendentes</span></div>';
   alvo.innerHTML='<div class="attendance-table-wrap"><table class="attendance-digital-table"><thead><tr><th>Dia</th><th>Entrada</th><th>Saída almoço</th><th>Regresso</th><th>Saída</th></tr></thead><tbody>'+
-   linhas.map(r=>'<tr class="'+(r.dia===dataLocalISO(new Date())?"today":"")+(r.feriado?" holiday":"")+'"><td><strong>'+Number(r.dia.slice(8,10))+'</strong><small>'+escaparHTML(r.diaSemana)+'</small>'+(r.feriado?'<small class="attendance-day-note">'+escaparHTML(r.feriado)+'</small>':"")+'</td>'+
+   linhas.map(r=>'<tr class="'+(r.dia===dataLocalISO(new Date())?"today":"")+(r.feriado?" holiday":r.descanso?" rest-day":"")+'"><td><strong>'+Number(r.dia.slice(8,10))+'</strong><small>'+escaparHTML(r.diaSemana)+'</small>'+(r.feriado?'<small class="attendance-day-note">'+escaparHTML(r.feriado)+'</small>':r.descanso?'<small class="attendance-day-note">Descanso</small>':"")+'</td>'+ 
     r.slots.map((slot,i)=>{
      const k=r.dia+"|"+slot,pending=r.pendentes.get(k),marcacao=r.marcacoes[i],approved=marcacao?.aprovado,valor=r.valores[i];
-     const estado=pending?'<small class="attendance-cell-status pending">A aguardar RH</small>':approved?'<small class="attendance-cell-status approved">Acerto aprovado</small>':valor?'<small class="attendance-cell-status">'+(marcacao?.original?.origem==="digital"?"Digital":"ZKBio")+'</small>':r.feriado?'<small class="attendance-cell-status holiday">Feriado</small>':'<small class="attendance-cell-status missing">Por preencher</small>';
-     const botao=atual?'<button type="button" class="attendance-cell-edit" data-attendance-request="1" data-date="'+r.dia+'" data-slot="'+slot+'" data-time="'+escaparHTML(valor)+'" data-mark-id="'+escaparHTML(marcacao?.original?.id||"")+'" '+(pending?"disabled":"")+'>'+(pending?"Pendente":"Pedir acerto")+'</button>':'';
+     const estado=pending?'<small class="attendance-cell-status pending">A aguardar RH</small>':approved?'<small class="attendance-cell-status approved">Acerto aprovado</small>':valor?'<small class="attendance-cell-status">'+(marcacao?.original?.origem==="digital"?"Digital":"ZKBio")+'</small>':(r.feriado&&!r.temMarcacoes&&!r.diaComAcerto)?'<small class="attendance-cell-status holiday">Feriado</small>':(r.descanso&&!r.temMarcacoes&&!r.diaComAcerto)?'<small class="attendance-cell-status holiday">Descanso</small>':'<small class="attendance-cell-status missing">Por preencher</small>';
+     const diaSemTrabalho=(r.feriado||r.descanso)&&!r.temMarcacoes&&!r.diaComAcerto;
+      const botao=atual&&!diaSemTrabalho?'<button type="button" class="attendance-cell-edit" data-attendance-request="1" data-date="'+r.dia+'" data-slot="'+slot+'" data-time="'+escaparHTML(valor)+'" data-mark-id="'+escaparHTML(marcacao?.original?.id||"")+'" '+(pending?"disabled":"")+'>'+(pending?"Pendente":"Pedir acerto")+'</button>':'';
      return '<td><strong class="'+(!valor?"missing-time":"")+'">'+escaparHTML(valor||"—")+'</strong>'+estado+botao+'</td>';
     }).join("")+'</tr>').join("")+
    '</tbody></table></div><p class="attendance-footnote">'+(atual?"Pode pedir a correção de qualquer uma das quatro batidas. O RH analisa o pedido; a marcação original do ZKBio permanece guardada.":"Mês de consulta. Os pedidos de correção só podem ser enviados no mês vigente.")+'</p>';
