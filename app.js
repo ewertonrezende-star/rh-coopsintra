@@ -249,7 +249,7 @@ async function guardarDatasFerias(id,origem="rh"){
  if(botao){botao.disabled=true;botao.textContent="A guardar...";}
  try{
   const {data,error}=await sb.from("rh_pedidos")
-   .update({data_inicio:inicio,data_fim:fim,decidido_por:currentProfile.id,decidido_em:new Date().toISOString()})
+   .update({data_inicio:inicio,data_fim:fim})
    .eq("id",id).eq("tipo","ferias")
    .select("id,data_inicio,data_fim").maybeSingle();
   if(error)throw error;
@@ -782,6 +782,35 @@ function mesAnteriorPonto(mes,delta){
  const p=mes.split("-").map(Number),d=new Date(p[0],p[1]-1+delta,1);
  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
 }
+
+function feriadosCoopsintra(ano){
+ const feriados=new Map([
+  [ano+"-01-01","Ano Novo"],
+  [ano+"-04-25","Dia da Liberdade"],
+  [ano+"-05-01","Dia do Trabalhador"],
+  [ano+"-06-10","Dia de Portugal"],
+  [ano+"-06-29","São Pedro · Feriado municipal de Sintra"],
+  [ano+"-08-15","Assunção de Nossa Senhora"],
+  [ano+"-10-05","Implantação da República"],
+  [ano+"-11-01","Dia de Todos os Santos"],
+  [ano+"-12-01","Restauração da Independência"],
+  [ano+"-12-08","Imaculada Conceição"],
+  [ano+"-12-25","Natal"]
+ ]);
+ // Cálculo gregoriano da Páscoa: Sexta-feira Santa e Corpo de Deus.
+ const a=ano%19,b=Math.floor(ano/100),c=ano%100,d=Math.floor(b/4),e=b%4;
+ const f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3);
+ const h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4;
+ const l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+ const mes=Math.floor((h+l-7*m+114)/31),dia=((h+l-7*m+114)%31)+1;
+ const pascoa=new Date(ano,mes-1,dia);
+ const iso=data=>data.getFullYear()+"-"+String(data.getMonth()+1).padStart(2,"0")+"-"+String(data.getDate()).padStart(2,"0");
+ const sexta=new Date(pascoa);sexta.setDate(sexta.getDate()-2);
+ const corpo=new Date(pascoa);corpo.setDate(corpo.getDate()+60);
+ feriados.set(iso(sexta),"Sexta-feira Santa");
+ feriados.set(iso(corpo),"Corpo de Deus");
+ return feriados;
+}
 function renderNavegacaoMesPonto(){
  const select=document.getElementById("attendanceMonthSelect"),input=document.getElementById("attendanceMonth");
  if(!select||!input)return;
@@ -841,13 +870,14 @@ async function carregarMarcacoesPonto(){
    if(p.estado==="aprovado")aprovados.set(k,p);
    if(p.estado==="pendente")pendentes.set(k,p);
   });
-  const totalDias=new Date(ano,numero,0).getDate(),linhas=[];
+  const totalDias=new Date(ano,numero,0).getDate(),linhas=[],feriados=feriadosCoopsintra(ano);
   let completos=0,semBatidas=0;
   for(let diaNum=1;diaNum<=totalDias;diaNum++){
-   const dia=mes+"-"+String(diaNum).padStart(2,"0"),lista=(porDia.get(dia)||[]).slice().sort((a,b)=>String(a.punch_time).localeCompare(String(b.punch_time)));
+   const dia=mes+"-"+String(diaNum).padStart(2,"0"),feriado=feriados.get(dia)||null,lista=(porDia.get(dia)||[]).slice().sort((a,b)=>String(a.punch_time).localeCompare(String(b.punch_time)));
    const distintas=[];
    lista.forEach(p=>{const ultima=distintas[distintas.length-1];if(!ultima||Date.parse(p.punch_time)-Date.parse(ultima.punch_time)>60000)distintas.push(p);});
-   if(!lista.length&&!ajustes.some(p=>p.data_marcacao===dia&&p.estado==="aprovado"))semBatidas++;
+   // Um feriado não é contado como dia sem marcações/possível falta.
+   if(!feriado&&!lista.length&&!ajustes.some(p=>p.data_marcacao===dia&&p.estado==="aprovado"))semBatidas++;
    // Um acerto aprovado passa a ser uma marca efetiva na sua hora real.
    // Se corrigiu uma marca existente, substitui a original; se foi esquecimento,
    // acrescenta a nova marca e ordena todas cronologicamente.
@@ -866,14 +896,14 @@ async function carregarMarcacoesPonto(){
    const valores=marcacoes.map(m=>m?.hora||"");
    if(valores.every(Boolean))completos++;
    const diaSemana=new Intl.DateTimeFormat("pt-PT",{weekday:"short"}).format(new Date(ano,numero-1,diaNum));
-   linhas.push({dia,slots,marcacoes,valores,diaSemana,aprovados,pendentes});
+   linhas.push({dia,slots,marcacoes,valores,diaSemana,feriado,aprovados,pendentes});
   }
   if(resumo)resumo.innerHTML=
    '<div class="attendance-stat"><strong>'+completos+'</strong><span>Dias com 4 batidas</span></div>'+
    '<div class="attendance-stat"><strong>'+semBatidas+'</strong><span>Dias sem marcações</span></div>'+
    '<div class="attendance-stat"><strong>'+ajustes.filter(p=>p.estado==="pendente").length+'</strong><span>Acertos pendentes</span></div>';
   alvo.innerHTML='<div class="attendance-table-wrap"><table class="attendance-digital-table"><thead><tr><th>Dia</th><th>Entrada</th><th>Saída almoço</th><th>Regresso</th><th>Saída</th></tr></thead><tbody>'+
-   linhas.map(r=>'<tr class="'+(r.dia===dataLocalISO(new Date())?"today":"")+'"><td><strong>'+Number(r.dia.slice(8,10))+'</strong><small>'+escaparHTML(r.diaSemana)+'</small></td>'+
+   linhas.map(r=>'<tr class="'+(r.dia===dataLocalISO(new Date())?"today":"")+(r.feriado?" holiday":"")+'"><td><strong>'+Number(r.dia.slice(8,10))+'</strong><small>'+escaparHTML(r.diaSemana)+'</small>'+(r.feriado?'<small class="attendance-day-note">'+escaparHTML(r.feriado)+'</small>':"")+'</td>'+
     r.slots.map((slot,i)=>{
      const k=r.dia+"|"+slot,pending=r.pendentes.get(k),marcacao=r.marcacoes[i],approved=marcacao?.aprovado,valor=r.valores[i];
      const estado=pending?'<small class="attendance-cell-status pending">A aguardar RH</small>':approved?'<small class="attendance-cell-status approved">Acerto aprovado</small>':valor?'<small class="attendance-cell-status">'+(marcacao?.original?.origem==="digital"?"Digital":"ZKBio")+'</small>':'<small class="attendance-cell-status missing">Por preencher</small>';
