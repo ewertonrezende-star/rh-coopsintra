@@ -901,15 +901,18 @@ async function carregarMarcacoesPonto(){
     if(horaAjustada)efetivas.push({hora:horaAjustada,original:null,aprovado:p});
    });
    efetivas.sort((a,b)=>a.hora.localeCompare(b.hora));
-   const slots=["entrada","saida_almoco","entrada_almoco","saida"];
-   const marcacoes=slots.map((slot,i)=>efetivas[i]||null);
+   const setorAtual=String(currentProfile.departamento||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+   const sabadoLoja=new Date(ano,numero-1,diaNum).getDay()===6&&setorAtual.includes("loja");
+   // Ao sábado, as lojas têm apenas entrada e saída, sem batidas de almoço.
+   const slots=sabadoLoja?["entrada","saida"]:["entrada","saida_almoco","entrada_almoco","saida"];
+   const marcacoes=slots.map((slot,i)=>efetivas[sabadoLoja&&slot==="saida"?efetivas.length-1:i]||null);
    const valores=marcacoes.map(m=>m?.hora||"");
-   if(valores.every(Boolean))completos++;
+   if(valores.length&&valores.every(Boolean))completos++;
    const diaSemana=new Intl.DateTimeFormat("pt-PT",{weekday:"short"}).format(new Date(ano,numero-1,diaNum));
    linhas.push({dia,slots,marcacoes,valores,diaSemana,feriado,descanso,temMarcacoes:lista.length>0,diaComAcerto:ajustes.some(p=>p.data_marcacao===dia&&p.estado==="aprovado"),aprovados,pendentes});
   }
   if(resumo)resumo.innerHTML=
-   '<div class="attendance-stat"><strong>'+completos+'</strong><span>Dias com 4 batidas</span></div>'+
+   '<div class="attendance-stat"><strong>'+completos+'</strong><span>Dias completos</span></div>'+
    '<div class="attendance-stat"><strong>'+semBatidas+'</strong><span>Dias sem marcações</span></div>'+
    '<div class="attendance-stat"><strong>'+ajustes.filter(p=>p.estado==="pendente").length+'</strong><span>Acertos pendentes</span></div>';
   alvo.innerHTML='<div class="attendance-table-wrap"><table class="attendance-digital-table"><thead><tr><th>Dia</th><th>Entrada</th><th>Saída almoço</th><th>Regresso</th><th>Saída</th></tr></thead><tbody>'+
@@ -918,10 +921,11 @@ async function carregarMarcacoesPonto(){
      const k=r.dia+"|"+slot,pending=r.pendentes.get(k),marcacao=r.marcacoes[i],approved=marcacao?.aprovado,valor=r.valores[i];
      const estado=pending?'<small class="attendance-cell-status pending">A aguardar RH</small>':approved?'<small class="attendance-cell-status approved">Acerto aprovado</small>':valor?'<small class="attendance-cell-status">'+(marcacao?.original?.origem==="digital"?"Digital":"ZKBio")+'</small>':(r.feriado&&!r.temMarcacoes&&!r.diaComAcerto)?'<small class="attendance-cell-status holiday">Feriado</small>':(r.descanso&&!r.temMarcacoes&&!r.diaComAcerto)?'<small class="attendance-cell-status holiday">Descanso</small>':'<small class="attendance-cell-status missing">Por preencher</small>';
      const diaSemTrabalho=(r.feriado||r.descanso)&&!r.temMarcacoes&&!r.diaComAcerto;
-      const botao=atual&&!diaSemTrabalho?'<button type="button" class="attendance-cell-edit" data-attendance-request="1" data-date="'+r.dia+'" data-slot="'+slot+'" data-time="'+escaparHTML(valor)+'" data-mark-id="'+escaparHTML(marcacao?.original?.id||"")+'" '+(pending?"disabled":"")+'>'+(pending?"Pendente":"Pedir acerto")+'</button>':'';
-     return '<td><strong class="'+(!valor?"missing-time":"")+'">'+escaparHTML(valor||"—")+'</strong>'+estado+botao+'</td>';
+     const botao=atual&&!diaSemTrabalho?'<button type="button" class="attendance-cell-edit" data-attendance-request="1" data-date="'+r.dia+'" data-slot="'+slot+'" data-time="'+escaparHTML(valor)+'" data-mark-id="'+escaparHTML(marcacao?.original?.id||"")+'" '+(pending?"disabled":"")+'>'+(pending?"Pendente":"Pedir acerto")+'</button>':'';
+     const celula='<td><strong class="'+(!valor?"missing-time":"")+'">'+escaparHTML(valor||"—")+'</strong>'+estado+botao+'</td>';
+     return r.slots.length===2&&slot==="saida"?'<td colspan="2"><small class="attendance-day-note">Sem pausa de almoço</small></td>'+celula:celula;
     }).join("")+'</tr>').join("")+
-   '</tbody></table></div><p class="attendance-footnote">'+(atual?"Pode pedir a correção de qualquer uma das quatro batidas. O RH analisa o pedido; a marcação original do ZKBio permanece guardada.":"Mês de consulta. Os pedidos de correção só podem ser enviados no mês vigente.")+'</p>';
+   '</tbody></table></div><p class="attendance-footnote">'+(atual?"Pode pedir a correção das batidas previstas para cada dia. Ao sábado, as lojas têm apenas entrada e saída. O RH analisa o pedido; a marcação original do ZKBio permanece guardada.":"Mês de consulta. Os pedidos de correção só podem ser enviados no mês vigente.")+'</p>';
   alvo.querySelectorAll("[data-attendance-request]").forEach(b=>b.addEventListener("click",()=>abrirPedidoAjustePonto(b.dataset.markId,b.dataset.date,b.dataset.time,b.dataset.slot)));
  }catch(err){
   alvo.innerHTML='<div class="empty">Não foi possível carregar a sua folha: '+escaparHTML(err.message||"erro")+'</div>';
